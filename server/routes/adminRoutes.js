@@ -1,5 +1,6 @@
 import { Router } from "express";
 import mongoose from "mongoose";
+import { protect, requireAdmin } from "../middleware/auth.js";
 import User from "../models/User.js";
 import Appointment from "../models/Appointment.js";
 import BloodRequest from "../models/BloodRequest.js";
@@ -11,7 +12,7 @@ import PatientHistory from "../models/PatientHistory.js";
 const router = Router();
 
 // GET /api/admin/status - System and Database Telemetry
-router.get("/status", async (_, res) => {
+router.get("/status", protect, requireAdmin, async (_, res) => {
   const startTime = Date.now();
   
   // Database status
@@ -85,7 +86,7 @@ router.get("/status", async (_, res) => {
 });
 
 // GET /api/admin/users - Privacy-compliant user overview
-router.get("/users", async (_, res) => {
+router.get("/users", protect, requireAdmin, async (_, res) => {
   try {
     if (mongoose.connection.readyState !== 1) {
       return res.json({ success: true, source: "database_offline", users: [] });

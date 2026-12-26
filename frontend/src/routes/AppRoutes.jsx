@@ -1,24 +1,35 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import Home from "../pages/Home/Home";
 import Login from "../pages/Login/Login";
 import Signup from "../pages/Signup/Signup";
-import Dashboard from "../pages/Dashboard/Dashboard";
-import Appointments from "../pages/Appointments/Appointments";
-import HealthRecords from "../pages/HealthRecords/HealthRecords";
-import BloodDonation from "../pages/BloodDonation/BloodDonation";
-import PetDashboard from "../pages/PetProfile/PetDashboard";
-import AIAssistant from "../pages/AIAssistant/AIAssistant";
-import Profile from "../pages/HumanProfile/Profile";
-import PersonalDetails from "../pages/PersonalDetails/PersonalDetails";
-import AdminPortal from "../pages/Admin/AdminPortal";
-import DoctorPortal from "../pages/Doctor/DoctorPortal";
-import HospitalPortal from "../pages/Hospital/HospitalPortal";
 import ProtectedRoute from "./ProtectedRoute";
+
+const Dashboard = lazy(() => import("../pages/Dashboard/Dashboard"));
+const Appointments = lazy(() => import("../pages/Appointments/Appointments"));
+const HealthRecords = lazy(() => import("../pages/HealthRecords/HealthRecords"));
+const BloodDonation = lazy(() => import("../pages/BloodDonation/BloodDonation"));
+const PetDashboard = lazy(() => import("../pages/PetProfile/PetDashboard"));
+const AIAssistant = lazy(() => import("../pages/AIAssistant/AIAssistant"));
+const Profile = lazy(() => import("../pages/HumanProfile/Profile"));
+const PersonalDetails = lazy(() => import("../pages/PersonalDetails/PersonalDetails"));
+const AdminPortal = lazy(() => import("../pages/Admin/AdminPortal"));
+const DoctorPortal = lazy(() => import("../pages/Doctor/DoctorPortal"));
+const HospitalPortal = lazy(() => import("../pages/Hospital/HospitalPortal"));
+
+function RouteLoader() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+    </div>
+  );
+}
 
 function AppRoutes() {
   return (
-    <Routes>
+    <Suspense fallback={<RouteLoader />}>
+      <Routes>
       {/* Public Pages */}
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
@@ -143,7 +154,8 @@ function AppRoutes() {
 
       {/* Fallback */}
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
 

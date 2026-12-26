@@ -113,6 +113,9 @@ const DEMO_USERS = [
 ];
 
 export async function seedDemoData() {
+  if (process.env.SEED_DEMO_DATA === "false") {
+    return;
+  }
   try {
     const userMap = {};
     let chandrikaNewlyCreated = false;
