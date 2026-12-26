@@ -11,11 +11,11 @@ const bloodRequestSchema = new mongoose.Schema(
     patient: { type: String, default: "Hospital Emergency Patient" },
     bloodGroup: { type: String, required: true },
     unitsNeeded: { type: Number, default: 1 },
-    urgency: { type: String, enum: ["Critical", "Urgent", "Normal"], default: "Urgent" },
+    urgency: { type: String, enum: ["Critical", "Urgent", "Priority", "Normal"], default: "Urgent" },
     department: { type: String, default: "Emergency Care / ICU" },
     contact: { type: String, required: true },
     location: { type: String, default: "" },
-    status: { type: String, enum: ["Pending", "Accepted", "Completed", "Cancelled"], default: "Pending" },
+    status: { type: String, enum: ["Pending", "Accepted", "In Progress", "Completed", "Cancelled"], default: "Pending" },
     postedByRole: { type: String, default: "hospital" },
   },
   { timestamps: true }

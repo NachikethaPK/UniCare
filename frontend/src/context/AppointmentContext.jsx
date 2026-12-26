@@ -39,47 +39,76 @@ const demoAppointments = [
 
 export const AppointmentProvider = ({ children }) => {
   const { user } = useAuth();
-  const userId = user ? (user.id || user.email) : "guest";
+  const userId = user ? user.id || user.email : "guest";
   const storageKey = `unicare_appointments_${userId}`;
+  const doctorsStorageKey = `unicare_custom_doctors_${userId}`;
 
-  const [appointments, setAppointments] = useState(() => {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) {
-      try { return JSON.parse(saved); } catch (e) { console.error(e); }
-    }
-    return userId === "demo-user-123" ? demoAppointments : [];
-  });
+  const [appointments, setAppointments] = useState([]);
+  const [customDoctors, setCustomDoctors] = useState([]);
+  const [prevUserId, setPrevUserId] = useState(null);
 
-  useEffect(() => {
-    if (user) {
-      const saved = localStorage.getItem(`unicare_appointments_${userId}`);
+  if (userId !== prevUserId) {
+    setPrevUserId(userId);
+    if (!user) {
+      setAppointments([]);
+      setCustomDoctors([]);
+    } else {
+      const saved = localStorage.getItem(storageKey);
       if (saved) {
-        try { setAppointments(JSON.parse(saved)); } catch (e) { setAppointments([]); }
+        try {
+          setAppointments(JSON.parse(saved));
+        } catch {
+          setAppointments([]);
+        }
       } else {
         setAppointments(userId === "demo-user-123" ? demoAppointments : []);
       }
 
-      const fetchAppointments = async () => {
+      const savedDocs = localStorage.getItem(doctorsStorageKey);
+      if (savedDocs) {
         try {
-          const res = await api.get("/appointments");
-          if (res.data) {
-            setAppointments(res.data.map(app => ({...app, id: app._id})));
-          }
-        } catch (error) {
-          console.warn("Using user-isolated local appointment state:", error.message);
+          setCustomDoctors(JSON.parse(savedDocs));
+        } catch {
+          setCustomDoctors([]);
         }
-      };
-      fetchAppointments();
-    } else {
-      setAppointments([]);
+      } else {
+        setCustomDoctors([]);
+      }
     }
-  }, [user, userId]);
+  }
+
+  useEffect(() => {
+    if (!user) return;
+
+    let cancelled = false;
+    const fetchAppointments = async () => {
+      try {
+        const res = await api.get("/appointments");
+        if (!cancelled && Array.isArray(res.data)) {
+          setAppointments(res.data.map((app) => ({ ...app, id: app._id || app.id })));
+        }
+      } catch (error) {
+        console.warn("Using user-isolated local appointment state:", error.message);
+      }
+    };
+    fetchAppointments();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, userId, storageKey, doctorsStorageKey]);
 
   useEffect(() => {
     if (user) {
       localStorage.setItem(storageKey, JSON.stringify(appointments));
     }
   }, [appointments, storageKey, user]);
+
+  useEffect(() => {
+    if (user) {
+      localStorage.setItem(doctorsStorageKey, JSON.stringify(customDoctors));
+    }
+  }, [customDoctors, doctorsStorageKey, user]);
 
   const addAppointment = async (appointment) => {
     const newApp = {
@@ -99,7 +128,6 @@ export const AppointmentProvider = ({ children }) => {
     setAppointments((current) => [newApp, ...current]);
   };
 
-
   const cancelAppointment = async (id) => {
     try {
       await api.put(`/appointments/${id}`, { status: "Cancelled" });
@@ -107,9 +135,7 @@ export const AppointmentProvider = ({ children }) => {
       console.warn("Cancelled appointment locally:", error.message);
     }
     setAppointments((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, status: "Cancelled" } : item,
-      ),
+      current.map((item) => (item.id === id ? { ...item, status: "Cancelled" } : item))
     );
   };
 
@@ -120,38 +146,9 @@ export const AppointmentProvider = ({ children }) => {
       console.warn("Updated appointment locally:", error.message);
     }
     setAppointments((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, ...data } : item,
-      ),
+      current.map((item) => (item.id === id ? { ...item, ...data } : item))
     );
   };
-
-  const doctorsStorageKey = `unicare_custom_doctors_${userId}`;
-
-  const [customDoctors, setCustomDoctors] = useState(() => {
-    const saved = localStorage.getItem(doctorsStorageKey);
-    if (saved) {
-      try { return JSON.parse(saved); } catch (e) { console.error(e); }
-    }
-    return [];
-  });
-
-  useEffect(() => {
-    if (user) {
-      const saved = localStorage.getItem(`unicare_custom_doctors_${userId}`);
-      if (saved) {
-        try { setCustomDoctors(JSON.parse(saved)); } catch (e) { setCustomDoctors([]); }
-      }
-    } else {
-      setCustomDoctors([]);
-    }
-  }, [user, userId]);
-
-  useEffect(() => {
-    if (user) {
-      localStorage.setItem(doctorsStorageKey, JSON.stringify(customDoctors));
-    }
-  }, [customDoctors, doctorsStorageKey, user]);
 
   const addCustomDoctor = (doctorData) => {
     const newDoc = {
@@ -191,4 +188,3 @@ export const AppointmentProvider = ({ children }) => {
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const useAppointments = () => useContext(AppointmentContext);
-

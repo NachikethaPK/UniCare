@@ -6,13 +6,26 @@ const PetContext = createContext();
 
 const demoPets = [
   { id: "pet-1", name: "Bruno", species: "Dog", breed: "Labrador Retriever", age: "3 Years", owner: "Chandrika Sharma" },
-  { id: "pet-2", name: "Coco", species: "Cat", breed: "Persian Cat", age: "2 Years", owner: "Chandrika Sharma" }
+  { id: "pet-2", name: "Coco", species: "Cat", breed: "Persian Cat", age: "2 Years", owner: "Chandrika Sharma" },
 ];
 
 const defaultVaccinations = [
   { id: "v-1", petId: "pet-1", name: "Rabies Vaccine", date: "2026-01-15", nextDue: "2027-01-15", reminder: "Active" },
   { id: "v-2", petId: "pet-1", name: "DHPP Booster", date: "2025-08-10", nextDue: "2026-08-10", reminder: "Due Soon" },
   { id: "v-3", petId: "pet-2", name: "FVRCP Vaccine", date: "2026-03-20", nextDue: "2027-03-20", reminder: "Active" },
+];
+
+const defaultPetAppointments = [
+  {
+    id: "pet-app-1",
+    petId: "pet-1",
+    veterinarian: "Dr. Rajesh Vet Clinic",
+    date: "2026-08-20",
+    time: "10:00 AM",
+    reason: "Annual Wellness Checkup",
+    reminderEnabled: true,
+    reminderTime: "1 day before",
+  },
 ];
 
 const defaultPetRecords = [
@@ -26,7 +39,7 @@ const defaultPetRecords = [
     tags: ["Vaccination", "Rabies", "Booster"],
     fileName: "Bruno_Rabies_Cert_2026.pdf",
     fileUrl: "#",
-    fileType: "application/pdf"
+    fileType: "application/pdf",
   },
   {
     id: "pet-rec-2",
@@ -38,7 +51,7 @@ const defaultPetRecords = [
     tags: ["Prescriptions", "Antiparasitic", "Medication"],
     fileName: "Bravecto_Prescription.pdf",
     fileUrl: "#",
-    fileType: "application/pdf"
+    fileType: "application/pdf",
   },
   {
     id: "pet-rec-3",
@@ -50,7 +63,7 @@ const defaultPetRecords = [
     tags: ["Imaging", "Radiology", "X-Ray"],
     fileName: "Bruno_Hip_XRay.pdf",
     fileUrl: "#",
-    fileType: "application/pdf"
+    fileType: "application/pdf",
   },
   {
     id: "pet-rec-4",
@@ -62,7 +75,7 @@ const defaultPetRecords = [
     tags: ["Vaccination", "FVRCP", "Immunization"],
     fileName: "Coco_FVRCP_Vaccine.pdf",
     fileUrl: "#",
-    fileType: "application/pdf"
+    fileType: "application/pdf",
   },
   {
     id: "pet-rec-5",
@@ -74,100 +87,36 @@ const defaultPetRecords = [
     tags: ["Lab Reports", "Blood Panel", "Pathology"],
     fileName: "Coco_Renal_Panel_Jan2026.pdf",
     fileUrl: "#",
-    fileType: "application/pdf"
-  }
+    fileType: "application/pdf",
+  },
 ];
+
+const isDemoUser = (user) =>
+  user?.id === "demo-user-123" || user?.email?.toLowerCase() === "chandrika@example.com";
 
 export function PetProvider({ children }) {
   const { user } = useAuth();
-  const userId = user ? (user.id || user.email) : "guest";
-  const [sortOrder, setSortOrder] = useState("desc"); // "desc" = newest internal clinical date first, "asc" = oldest first
+  const userId = user ? user.id || user.email : "guest";
+  const [sortOrder, setSortOrder] = useState("desc");
 
-  // A new profile has NO default pets - user will add their pets
-  const [pets, setPets] = useState(() => {
-    const saved = localStorage.getItem(`unicare_pets_${userId}`);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          if (user && user.email !== "chandrika@example.com") {
-            return parsed.filter(
-              (p) => !(p.owner === "Chandrika Sharma" && (p.name === "Bruno" || p.name === "Coco"))
-            );
-          }
-          return parsed;
-        }
-      } catch (e) {
-        console.error(e);
-      }
-    }
-    if (userId === "demo-user-123" || userId === "chandrika@example.com") {
-      return demoPets;
-    }
-    return [];
-  });
+  const [pets, setPets] = useState([]);
+  const [activePetId, setActivePetId] = useState(null);
+  const [vaccinations, setVaccinations] = useState([]);
+  const [appointments, setAppointments] = useState([]);
+  const [records, setRecords] = useState([]);
+  const [prevUserId, setPrevUserId] = useState(null);
 
-  const [activePetId, setActivePetId] = useState(() => pets[0]?.id || null);
+  if (userId !== prevUserId) {
+    setPrevUserId(userId);
+    if (!user) {
+      setPets([]);
+      setActivePetId(null);
+      setVaccinations([]);
+      setAppointments([]);
+      setRecords([]);
+    } else {
+      const demo = isDemoUser(user);
 
-  const [vaccinations, setVaccinations] = useState(() => {
-    const saved = localStorage.getItem(`unicare_pet_vaccinations_${userId}`);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        console.error(e);
-      }
-    }
-    if (userId === "demo-user-123" || userId === "chandrika@example.com") {
-      return defaultVaccinations;
-    }
-    return [];
-  });
-
-  const [appointments, setAppointments] = useState(() => {
-    const saved = localStorage.getItem(`unicare_pet_appointments_${userId}`);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        console.error(e);
-      }
-    }
-    if (userId === "demo-user-123" || userId === "chandrika@example.com") {
-      return [
-        {
-          id: "pet-app-1",
-          petId: "pet-1",
-          veterinarian: "Dr. Rajesh Vet Clinic",
-          date: "2026-08-20",
-          time: "10:00 AM",
-          reason: "Annual Wellness Checkup",
-          reminderEnabled: true,
-          reminderTime: "1 day before",
-        }
-      ];
-    }
-    return [];
-  });
-
-  const [records, setRecords] = useState(() => {
-    const saved = localStorage.getItem(`unicare_pet_records_${userId}`);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        console.error(e);
-      }
-    }
-    if (userId === "demo-user-123" || userId === "chandrika@example.com") {
-      return defaultPetRecords;
-    }
-    return [];
-  });
-
-  // Re-sync when user changes
-  useEffect(() => {
-    if (user) {
       const savedPets = localStorage.getItem(`unicare_pets_${userId}`);
       let userPets = [];
       if (savedPets) {
@@ -184,7 +133,7 @@ export function PetProvider({ children }) {
         } catch (e) {
           console.error(e);
         }
-      } else if (userId === "demo-user-123" || userId === "chandrika@example.com") {
+      } else if (demo) {
         userPets = demoPets;
       }
       setPets(userPets);
@@ -194,100 +143,119 @@ export function PetProvider({ children }) {
       if (savedVacc) {
         try {
           setVaccinations(JSON.parse(savedVacc));
-        } catch (e) {
-          console.error(e);
+        } catch {
+          setVaccinations(demo ? defaultVaccinations : []);
         }
       } else {
-        setVaccinations(
-          userId === "demo-user-123" || userId === "chandrika@example.com"
-            ? defaultVaccinations
-            : []
-        );
+        setVaccinations(demo ? defaultVaccinations : []);
       }
 
       const savedRec = localStorage.getItem(`unicare_pet_records_${userId}`);
       if (savedRec) {
         try {
           setRecords(JSON.parse(savedRec));
-        } catch (e) {
-          console.error(e);
+        } catch {
+          setRecords(demo ? defaultPetRecords : []);
         }
       } else {
-        setRecords(
-          userId === "demo-user-123" || userId === "chandrika@example.com"
-            ? defaultPetRecords
-            : []
-        );
+        setRecords(demo ? defaultPetRecords : []);
       }
 
       const savedApp = localStorage.getItem(`unicare_pet_appointments_${userId}`);
       if (savedApp) {
         try {
           setAppointments(JSON.parse(savedApp));
-        } catch (e) {
-          console.error(e);
+        } catch {
+          setAppointments(demo ? defaultPetAppointments : []);
         }
       } else {
-        setAppointments([]);
+        setAppointments(demo ? defaultPetAppointments : []);
       }
-
-      const fetchData = async () => {
-        try {
-          const [petsRes, vaccRes, recRes] = await Promise.all([
-            api.get("/pets"),
-            api.get("/pets/vaccinations"),
-            api.get(`/pets/records?sort_order=${sortOrder}`),
-          ]);
-          if (petsRes.data && Array.isArray(petsRes.data)) {
-            const mappedPets = petsRes.data.map((p) => ({ ...p, id: p._id || p.id }));
-            setPets(mappedPets);
-            setActivePetId(mappedPets[0]?.id || null);
-          }
-          if (vaccRes.data && Array.isArray(vaccRes.data)) {
-            setVaccinations(vaccRes.data.map((v) => ({ ...v, id: v._id || v.id })));
-          }
-          if (recRes.data && Array.isArray(recRes.data)) {
-            setRecords(
-              recRes.data.map((r) => ({ ...r, id: r._id || r.id, petId: r.pet || r.petId }))
-            );
-          }
-        } catch (error) {
-          console.warn("Using local pet state:", error.message);
-        }
-      };
-      fetchData();
     }
+  }
+
+  // Re-sync when user or sortOrder changes
+  useEffect(() => {
+    if (!user) return;
+
+    let cancelled = false;
+    const fetchData = async () => {
+      try {
+        const [petsRes, vaccRes, recRes, appRes] = await Promise.all([
+          api.get("/pets"),
+          api.get("/pets/vaccinations"),
+          api.get(`/pets/records?sort_order=${sortOrder}`),
+          api.get("/pets/appointments").catch(() => ({ data: null })),
+        ]);
+        if (cancelled) return;
+
+        if (Array.isArray(petsRes.data)) {
+          const mappedPets = petsRes.data.map((p) => ({ ...p, id: p._id || p.id }));
+          setPets(mappedPets);
+          setActivePetId((prev) =>
+            mappedPets.some((p) => p.id === prev) ? prev : mappedPets[0]?.id || null
+          );
+        }
+        if (Array.isArray(vaccRes.data)) {
+          setVaccinations(
+            vaccRes.data.map((v) => ({ ...v, id: v._id || v.id, petId: v.pet || v.petId }))
+          );
+        }
+        if (Array.isArray(recRes.data)) {
+          setRecords(
+            recRes.data.map((r) => ({ ...r, id: r._id || r.id, petId: r.pet || r.petId }))
+          );
+        }
+        if (Array.isArray(appRes?.data)) {
+          setAppointments(
+            appRes.data.map((a) => ({ ...a, id: a._id || a.id, petId: a.pet || a.petId }))
+          );
+        }
+      } catch (error) {
+        console.warn("Using local pet state:", error.message);
+      }
+    };
+    fetchData();
+
+    return () => {
+      cancelled = true;
+    };
   }, [user, userId, sortOrder]);
 
   useEffect(() => {
-    localStorage.setItem(`unicare_pets_${userId}`, JSON.stringify(pets));
-  }, [pets, userId]);
+    if (user) {
+      localStorage.setItem(`unicare_pets_${userId}`, JSON.stringify(pets));
+    }
+  }, [pets, userId, user]);
 
   useEffect(() => {
-    localStorage.setItem(`unicare_pet_vaccinations_${userId}`, JSON.stringify(vaccinations));
-  }, [vaccinations, userId]);
+    if (user) {
+      localStorage.setItem(`unicare_pet_vaccinations_${userId}`, JSON.stringify(vaccinations));
+    }
+  }, [vaccinations, userId, user]);
 
   useEffect(() => {
-    localStorage.setItem(`unicare_pet_appointments_${userId}`, JSON.stringify(appointments));
-  }, [appointments, userId]);
+    if (user) {
+      localStorage.setItem(`unicare_pet_appointments_${userId}`, JSON.stringify(appointments));
+    }
+  }, [appointments, userId, user]);
 
   useEffect(() => {
-    localStorage.setItem(`unicare_pet_records_${userId}`, JSON.stringify(records));
-  }, [records, userId]);
+    if (user) {
+      localStorage.setItem(`unicare_pet_records_${userId}`, JSON.stringify(records));
+    }
+  }, [records, userId, user]);
 
   // Extract internal clinical / vaccination date from pet document using Hybrid Engine
   const extractDateFromDocument = async (file, text) => {
     try {
       const formData = new FormData();
-      if (file) {
-        formData.append("file", file);
-      }
-      if (text) {
-        formData.append("text", text);
-      }
+      if (file) formData.append("file", file);
+      if (text) formData.append("text", text);
 
       const res = await api.post("/pets/extract-date", formData, {
         headers: { "Content-Type": "multipart/form-data" },
+        timeout: 45000,
       });
       return res.data;
     } catch (err) {
@@ -305,7 +273,7 @@ export function PetProvider({ children }) {
   const addPet = async (data) => {
     const newPet = { ...data, id: "pet-" + Date.now(), owner: user?.name || "Owner" };
     try {
-      const res = await api.post("/pets", data);
+      const res = await api.post("/pets", { ...data, owner: user?.name || "Owner" });
       if (res.data?._id) newPet.id = res.data._id;
     } catch (error) {
       console.warn("Added pet locally:", error.message);
@@ -322,51 +290,77 @@ export function PetProvider({ children }) {
     }
     setPets((items) => {
       const remaining = items.filter((p) => p.id !== petId && p._id !== petId);
-      if (activePetId === petId) {
-        setActivePetId(remaining[0]?.id || remaining[0]?._id || null);
-      }
+      setActivePetId((prev) =>
+        prev === petId ? remaining[0]?.id || remaining[0]?._id || null : prev
+      );
       return remaining;
     });
-    // Clean local pet records
-    setRecords((items) => items.filter((r) => r.petId !== petId));
-    setVaccinations((items) => items.filter((v) => v.petId !== petId));
+    setRecords((items) => items.filter((r) => r.petId !== petId && r.pet !== petId));
+    setVaccinations((items) => items.filter((v) => v.petId !== petId && v.pet !== petId));
+    setAppointments((items) => items.filter((a) => a.petId !== petId && a.pet !== petId));
   };
 
   const addVaccination = async (data) => {
-    const newVacc = { ...data, id: "v-" + Date.now(), reminder: "Scheduled" };
+    const newVacc = { ...data, id: "v-" + Date.now(), reminder: "Active" };
     try {
       const res = await api.post("/pets/vaccinations", { ...data, pet: data.petId });
-      if (res.data?._id) newVacc.id = res.data._id;
+      if (res.data?._id) {
+        newVacc.id = res.data._id;
+        newVacc.petId = res.data.pet || data.petId;
+      }
     } catch (error) {
       console.warn("Added vaccination locally:", error.message);
     }
     setVaccinations((items) => [...items, newVacc]);
   };
 
-  const addAppointment = (data) => setAppointments((items) => [
-    { 
-      id: "pet-app-" + Date.now(), 
+  const addAppointment = async (data) => {
+    const newApp = {
+      id: "pet-app-" + Date.now(),
       reminderEnabled: true,
       reminderTime: "1 day before",
-      ...data 
-    }, 
-    ...items
-  ]);
+      ...data,
+    };
+    try {
+      const res = await api.post("/pets/appointments", { ...newApp, pet: data.petId });
+      if (res.data?._id) {
+        newApp.id = res.data._id;
+        newApp.petId = res.data.pet || data.petId;
+      }
+    } catch (error) {
+      console.warn("Added pet appointment locally:", error.message);
+    }
+    setAppointments((items) => [newApp, ...items]);
+  };
 
-  const updateAppointment = (id, data) => setAppointments((items) => 
-    items.map(item => item.id === id ? { ...item, ...data } : item)
-  );
+  const updateAppointment = async (id, data) => {
+    try {
+      await api.put(`/pets/appointments/${id}`, data);
+    } catch (error) {
+      console.warn("Updated pet appointment locally:", error.message);
+    }
+    setAppointments((items) =>
+      items.map((item) => (item.id === id ? { ...item, ...data } : item))
+    );
+  };
 
-  const deleteAppointment = (id) => setAppointments((items) => 
-    items.filter(item => item.id !== id)
-  );
+  const deleteAppointment = async (id) => {
+    try {
+      await api.delete(`/pets/appointments/${id}`);
+    } catch (error) {
+      console.warn("Deleted pet appointment locally:", error.message);
+    }
+    setAppointments((items) => items.filter((item) => item.id !== id));
+  };
 
   const addRecord = async (data) => {
-    const newRecord = { ...data, id: "pet-rec-" + Date.now() };
+    const cleanData = { ...data };
+    delete cleanData.file;
+    const newRecord = { ...cleanData, id: "pet-rec-" + Date.now() };
     try {
       const res = await api.post("/pets/records", {
-        ...data,
-        pet: data.petId
+        ...cleanData,
+        pet: data.petId,
       });
       if (res.data?._id) newRecord.id = res.data._id;
     } catch (error) {
@@ -384,7 +378,6 @@ export function PetProvider({ children }) {
     setRecords((items) => items.filter((r) => r.id !== id && r._id !== id));
   };
 
-  // Strictly sort records chronologically by the internal veterinary examination date
   const sortedRecords = useMemo(() => {
     return [...records].sort((a, b) => {
       const dateA = new Date(a.date || "1970-01-01").getTime();
@@ -393,37 +386,39 @@ export function PetProvider({ children }) {
     });
   }, [records, sortOrder]);
 
-  const searchRecords = (query, category, petId) => sortedRecords.filter((record) => {
-    const matchPet = !petId || record.petId === petId;
-    const matchCat = !category || record.category === category;
-    const matchQuery = !query || 
-      record.title.toLowerCase().includes(query.toLowerCase()) || 
-      (record.veterinarian && record.veterinarian.toLowerCase().includes(query.toLowerCase()));
-    return matchPet && matchCat && matchQuery;
-  });
-  
+  const searchRecords = (query, category, petId) =>
+    sortedRecords.filter((record) => {
+      const matchPet = !petId || (record.petId || record.pet) === petId;
+      const matchCat = !category || record.category === category;
+      const matchQuery =
+        !query ||
+        record.title.toLowerCase().includes(query.toLowerCase()) ||
+        (record.veterinarian && record.veterinarian.toLowerCase().includes(query.toLowerCase()));
+      return matchPet && matchCat && matchQuery;
+    });
+
   return (
-    <PetContext.Provider 
-      value={{ 
-        pets, 
-        activePetId, 
-        setActivePetId, 
-        vaccinations, 
-        appointments, 
+    <PetContext.Provider
+      value={{
+        pets,
+        activePetId,
+        setActivePetId,
+        vaccinations,
+        appointments,
         records: sortedRecords,
-        rawRecords: records, 
+        rawRecords: records,
         addPet,
-        deletePet, 
-        addVaccination, 
-        addAppointment, 
+        deletePet,
+        addVaccination,
+        addAppointment,
         updateAppointment,
-        deleteAppointment, 
+        deleteAppointment,
         addRecord,
         deleteRecord,
         extractDateFromDocument,
         searchRecords,
         sortOrder,
-        setSortOrder
+        setSortOrder,
       }}
     >
       {children}

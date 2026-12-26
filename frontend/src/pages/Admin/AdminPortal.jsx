@@ -25,11 +25,10 @@ import {
   FiLogOut,
   FiHome,
   FiTrash2,
-  FiArrowRight,
   FiCheck,
   FiClock,
 } from "react-icons/fi";
-import { FaHospital, FaHeartbeat } from "react-icons/fa";
+import { FaHospital } from "react-icons/fa";
 
 export default function AdminPortal() {
   const { user, login, logout, isAdmin } = useAuth();
@@ -59,7 +58,7 @@ export default function AdminPortal() {
   const [selectedUserModal, setSelectedUserModal] = useState(null);
 
   // System Audit Logs
-  const [auditLogs, setAuditLogs] = useState([
+  const [auditLogs, setAuditLogs] = useState(() => [
     {
       id: "log-1",
       timestamp: new Date(Date.now() - 3600000).toLocaleTimeString(),
@@ -83,6 +82,8 @@ export default function AdminPortal() {
     },
   ]);
 
+  const [serverUsers, setServerUsers] = useState(null);
+
   // Operational Notification Toast
   const [toastMessage, setToastMessage] = useState(null);
   const showToast = (msg) => {
@@ -95,13 +96,19 @@ export default function AdminPortal() {
     setIsRefreshing(true);
     const start = performance.now();
     try {
-      const res = await api.get("/admin/status", { timeout: 3500 });
+      const [res, usersRes] = await Promise.all([
+        api.get("/admin/status", { timeout: 3500 }),
+        api.get("/admin/users", { timeout: 3500 }).catch(() => null),
+      ]);
       const latency = Math.round(performance.now() - start);
       setPingLatency(latency);
       setTelemetry(res.data);
       setServerState("online");
       setDbState(res.data?.database?.readyState === 1 ? "connected" : "fallback");
       setLastChecked(new Date().toLocaleTimeString());
+      if (usersRes?.data?.users) {
+        setServerUsers(usersRes.data.users);
+      }
 
       setAuditLogs((prev) => [
         {
@@ -164,13 +171,18 @@ export default function AdminPortal() {
   }, []);
 
   useEffect(() => {
-    if (isAdmin) {
+    if (!isAdmin) return;
+    const timer = setTimeout(() => {
       fetchTelemetry();
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isAdmin, fetchTelemetry]);
 
-  // Registered Accounts from Local Storage / Fallback
+  // Registered Accounts from Live API or Local Storage Fallback
   const registeredAccounts = useMemo(() => {
+    if (Array.isArray(serverUsers) && serverUsers.length > 0) {
+      return serverUsers;
+    }
     try {
       const raw = localStorage.getItem("unicare_registered_accounts");
       if (raw) return JSON.parse(raw);
@@ -178,7 +190,7 @@ export default function AdminPortal() {
       console.error(e);
     }
     return [];
-  }, []);
+  }, [serverUsers]);
 
   // Filtered User List with Strict Privacy Compliance
   const filteredUsers = useMemo(() => {
@@ -596,6 +608,7 @@ export default function AdminPortal() {
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">
                 {registeredAccounts.filter((a) => a.role === "patient").length} Patients ·{" "}
+                {registeredAccounts.filter((a) => a.role === "doctor").length} Doctors ·{" "}
                 {registeredAccounts.filter((a) => a.role === "hospital").length} Hospitals ·{" "}
                 {registeredAccounts.filter((a) => a.role === "admin").length} Admin
               </p>
@@ -893,6 +906,7 @@ export default function AdminPortal() {
                 >
                   <option value="all">All Roles</option>
                   <option value="patient">Patients Only</option>
+                  <option value="doctor">Doctors Only</option>
                   <option value="hospital">Hospitals Only</option>
                   <option value="admin">Administrators Only</option>
                 </select>
@@ -954,6 +968,8 @@ export default function AdminPortal() {
                                   ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
                                   : acc.role === "hospital"
                                   ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                                  : acc.role === "doctor"
+                                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                                   : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
                               }`}
                             >
@@ -1132,11 +1148,17 @@ export default function AdminPortal() {
 
       {/* Privacy-Preserving User Details Modal */}
       {selectedUserModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedUserModal(null);
+          }}
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+        >
           <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full space-y-5 animate-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="font-bold text-white text-base">Account Telemetry</h3>
               <button
+                type="button"
                 onClick={() => setSelectedUserModal(null)}
                 className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white"
               >

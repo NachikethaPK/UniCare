@@ -7,10 +7,11 @@ import {
 import { useAppointments } from "../../context/AppointmentContext";
 
 function AppointmentStats() {
-  const { appointments } = useAppointments();
+  const { appointments, customDoctors } = useAppointments();
 
   const upcomingCount = appointments.filter((a) => a.status === "Upcoming").length;
   const completedCount = appointments.filter((a) => a.status === "Completed").length;
+  const activeDoctorsCount = 3 + (customDoctors?.length || 0);
 
   const stats = [
     {
@@ -21,7 +22,7 @@ function AppointmentStats() {
     },
     {
       title: "Active Doctors",
-      value: "03",
+      value: String(activeDoctorsCount).padStart(2, "0"),
       icon: <FaUserMd />,
       color: "bg-green-100 dark:bg-emerald-950/60 text-green-600 dark:text-emerald-400",
     },

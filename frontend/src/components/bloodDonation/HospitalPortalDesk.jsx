@@ -4,22 +4,19 @@ import { useAuth } from "../../context/AuthContext";
 import { useBloodDonation } from "../../context/BloodDonationContext";
 import {
   FiPlusSquare,
-  FiActivity,
   FiTrash2,
   FiCheckCircle,
   FiAlertTriangle,
-  FiPhone,
   FiMapPin,
   FiShield,
   FiLogIn,
   FiUserPlus,
-  FiLayers,
 } from "react-icons/fi";
 import { FaTint } from "react-icons/fa";
 
-export default function HospitalPortalDesk({ onFocusMap }) {
+export default function HospitalPortalDesk() {
   const { user, isHospital, login } = useAuth();
-  const { requests, addHospitalRequest, updateRequestStatus, deleteRequest, hospitals } =
+  const { requests, addHospitalRequest, updateRequestStatus, deleteRequest } =
     useBloodDonation();
 
   // Form State

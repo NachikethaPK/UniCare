@@ -103,7 +103,9 @@ export function FamilyProvider({ children }) {
   });
 
   // Re-sync when user changes or logs into a different account
-  useEffect(() => {
+  const [prevUserId, setPrevUserId] = useState(userId);
+  if (userId !== prevUserId) {
+    setPrevUserId(userId);
     if (user) {
       const savedVault = localStorage.getItem(vaultStorageKey);
       if (savedVault) {
@@ -120,15 +122,17 @@ export function FamilyProvider({ children }) {
           console.error(e);
         }
       } else {
+        const suffix = String(userId || "USER").replace(/[^a-zA-Z0-9]/g, "").slice(0, 4).toUpperCase().padEnd(4, "X");
         setFamilyVault({
           householdName: "",
-          inviteCode: `FAM-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Date.now().toString().slice(-4)}`,
+          inviteCode: `FAM-${suffix}-0001`,
           adminEmail: user.email || "",
-          createdDate: new Date().toISOString().split("T")[0],
+          createdDate: "2026-01-01",
         });
       }
 
       const savedProfiles = localStorage.getItem(profilesStorageKey);
+      let loadedProfiles = null;
       if (savedProfiles) {
         try {
           const parsed = JSON.parse(savedProfiles);
@@ -146,20 +150,23 @@ export function FamilyProvider({ children }) {
                 return p;
               });
             if (filtered.length > 0) {
-              setProfiles(filtered);
-              setActiveProfileId(filtered[0].id);
-              return;
+              loadedProfiles = filtered;
             }
           }
         } catch (e) {
           console.error(e);
         }
       }
-      const fresh = [createFreshPrimaryProfile(user)];
-      setProfiles(fresh);
-      setActiveProfileId(fresh[0].id);
+      if (loadedProfiles) {
+        setProfiles(loadedProfiles);
+        setActiveProfileId(loadedProfiles[0].id);
+      } else {
+        const fresh = [createFreshPrimaryProfile(user)];
+        setProfiles(fresh);
+        setActiveProfileId(fresh[0].id);
+      }
     }
-  }, [user, profilesStorageKey, vaultStorageKey]);
+  }
 
   // Persist State to LocalStorage
   useEffect(() => {

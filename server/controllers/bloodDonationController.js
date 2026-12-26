@@ -1,7 +1,8 @@
 import BloodDonor from "../models/BloodDonor.js";
 import BloodRequest from "../models/BloodRequest.js";
+import User from "../models/User.js";
 
-export const getDonors = async (req, res) => {
+export const getDonors = async (_req, res) => {
   try {
     const donors = await BloodDonor.find().sort({ createdAt: -1 });
     res.json(donors);
@@ -35,21 +36,23 @@ export const getRequests = async (req, res) => {
 
 export const createRequest = async (req, res) => {
   try {
+    const user = req.user?.id ? await User.findById(req.user.id) : null;
     const requestData = {
       ...req.body,
       user: req.user?.id,
-      postedByRole: req.user?.role || req.body.postedByRole || "hospital",
+      postedByRole: user?.role || req.user?.role || req.body.postedByRole || "hospital",
     };
 
     // If hospital user, automatically fill hospital details if not present
-    if (req.user?.role === "hospital" && req.user?.hospitalDetails) {
-      if (!requestData.hospitalName) requestData.hospitalName = req.user.name;
-      if (!requestData.hospitalAddress) requestData.hospitalAddress = req.user.hospitalDetails.address;
-      if (!requestData.lat && req.user.hospitalDetails.lat) requestData.lat = req.user.hospitalDetails.lat;
-      if (!requestData.lng && req.user.hospitalDetails.lng) requestData.lng = req.user.hospitalDetails.lng;
-      if (!requestData.contact && req.user.hospitalDetails.emergencyContact)
-        requestData.contact = req.user.hospitalDetails.emergencyContact;
-      requestData.hospitalId = req.user.id;
+    if (user?.role === "hospital" && user?.hospitalDetails) {
+      if (!requestData.hospitalName) requestData.hospitalName = user.name;
+      if (!requestData.hospitalAddress) requestData.hospitalAddress = user.hospitalDetails.address;
+      if (!requestData.lat && user.hospitalDetails.lat) requestData.lat = user.hospitalDetails.lat;
+      if (!requestData.lng && user.hospitalDetails.lng) requestData.lng = user.hospitalDetails.lng;
+      if (!requestData.contact && user.hospitalDetails.emergencyContact) {
+        requestData.contact = user.hospitalDetails.emergencyContact;
+      }
+      requestData.hospitalId = user._id.toString();
     }
 
     const request = await BloodRequest.create(requestData);
@@ -64,7 +67,7 @@ export const updateRequestStatus = async (req, res) => {
     const request = await BloodRequest.findByIdAndUpdate(
       req.params.id,
       { status: req.body.status },
-      { new: true }
+      { new: true, runValidators: true }
     );
     if (!request) return res.status(404).json({ message: "Request not found" });
     res.json(request);

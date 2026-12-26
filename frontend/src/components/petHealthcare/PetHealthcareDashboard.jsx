@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { usePets } from "../../context/PetContext";
 import {
   FaPaw,
@@ -137,32 +137,39 @@ export default function PetHealthcareDashboard() {
   const [vetMapQuery, setVetMapQuery] = useState("veterinary+clinic+near+me");
   const [locating, setLocating] = useState(false);
 
+  useEffect(() => {
+    if (!showRecordUploadModal && !previewRecord && !showAddPetModal) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setShowRecordUploadModal(false);
+        setPreviewRecord(null);
+        setShowAddPetModal(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showRecordUploadModal, previewRecord, showAddPetModal]);
+
   const handleFindNearbyVets = () => {
     if (showNearbyVets) {
       setShowNearbyVets(false);
       return;
     }
-    setLocating(true);
+    setVetMapQuery("veterinary+clinic+near+me");
+    setShowNearbyVets(true);
     if (navigator.geolocation) {
+      setLocating(true);
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const { latitude, longitude } = pos.coords;
           setVetMapQuery(`veterinary+clinic+near+${latitude},${longitude}`);
-          setShowNearbyVets(true);
           setLocating(false);
         },
         () => {
-          // Fallback – just use generic query
-          setVetMapQuery("veterinary+clinic+near+me");
-          setShowNearbyVets(true);
           setLocating(false);
         },
-        { timeout: 8000 }
+        { timeout: 5000 }
       );
-    } else {
-      setVetMapQuery("veterinary+clinic+near+me");
-      setShowNearbyVets(true);
-      setLocating(false);
     }
   };
 
@@ -306,7 +313,7 @@ export default function PetHealthcareDashboard() {
   const handleSaveRecord = async (e) => {
     e.preventDefault();
     if (!activePet) return;
-    let fileUrl = "#";
+    let fileUrl;
     if (recordForm.file) {
       fileUrl = await readFileAsDataURL(recordForm.file);
     } else {
@@ -497,22 +504,20 @@ export default function PetHealthcareDashboard() {
             <span>{showNearbyVets ? "Hide Map" : "Nearby Vets"}</span>
           </button>
 
-          {pets.length > 1 && (
-            <button
-              onClick={() => {
-                if (window.confirm(`Are you sure you want to remove ${activePet.name}'s profile and records?`)) {
-                  deletePet(activePet.id || activePet._id);
-                  setNotice(`${activePet.name}'s profile has been removed.`);
-                  setTimeout(() => setNotice(""), 3000);
-                }
-              }}
-              className="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold px-3.5 py-3 rounded-2xl transition text-xs flex items-center gap-1.5 shrink-0"
-              title="Remove this pet profile"
-            >
-              <FaTrash className="text-xs" />
-              <span>Remove Pet</span>
-            </button>
-          )}
+          <button
+            onClick={() => {
+              if (window.confirm(`Are you sure you want to remove ${activePet.name}'s profile and records?`)) {
+                deletePet(activePet.id || activePet._id);
+                setNotice(`${activePet.name}'s profile has been removed.`);
+                setTimeout(() => setNotice(""), 3000);
+              }
+            }}
+            className="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold px-3.5 py-3 rounded-2xl transition text-xs flex items-center gap-1.5 shrink-0"
+            title="Remove this pet profile"
+          >
+            <FaTrash className="text-xs" />
+            <span>Remove Pet</span>
+          </button>
         </div>
       </section>
 
@@ -964,7 +969,12 @@ export default function PetHealthcareDashboard() {
 
       {/* ---------------- Upload & Analyze Pet Report Modal ---------------- */}
       {showRecordUploadModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-fadeIn">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowRecordUploadModal(false);
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-fadeIn"
+        >
           <div className="w-full max-w-lg bg-white rounded-3xl p-6 md:p-8 shadow-2xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <div>
@@ -972,6 +982,7 @@ export default function PetHealthcareDashboard() {
                 <p className="text-xs text-slate-500">Treatment date, category & veterinary tags are auto-detected by OCR AI.</p>
               </div>
               <button
+                type="button"
                 onClick={() => setShowRecordUploadModal(false)}
                 className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
               >
@@ -1159,7 +1170,12 @@ export default function PetHealthcareDashboard() {
 
       {/* ---------------- View/Preview Pet Record Modal ---------------- */}
       {previewRecord && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-fadeIn">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewRecord(null);
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-fadeIn"
+        >
           <div className="w-full max-w-2xl bg-white rounded-3xl p-6 md:p-8 shadow-2xl border border-slate-100 space-y-4 max-h-[85vh] flex flex-col justify-between">
             <div className="flex justify-between items-start border-b border-slate-100 pb-3">
               <div>
@@ -1180,6 +1196,7 @@ export default function PetHealthcareDashboard() {
                 )}
               </div>
               <button
+                type="button"
                 onClick={() => setPreviewRecord(null)}
                 className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
               >
@@ -1191,6 +1208,12 @@ export default function PetHealthcareDashboard() {
             <div className="flex-1 overflow-y-auto bg-slate-50 p-4 rounded-2xl border border-slate-200/80 min-h-[220px] flex flex-col items-center justify-center text-center">
               {previewRecord.fileUrl && previewRecord.fileUrl.startsWith("data:image") ? (
                 <img src={previewRecord.fileUrl} alt={previewRecord.title} className="max-h-72 object-contain rounded-xl shadow-sm" />
+              ) : previewRecord.fileUrl && previewRecord.fileUrl.startsWith("data:application/pdf") ? (
+                <iframe
+                  src={previewRecord.fileUrl}
+                  title={previewRecord.title}
+                  className="w-full h-80 rounded-xl border border-slate-200 bg-white"
+                />
               ) : previewRecord.fileUrl && previewRecord.fileUrl.startsWith("data:text") ? (
                 <pre className="text-xs font-mono text-slate-700 whitespace-pre-wrap text-left w-full">
                   {decodeURIComponent(previewRecord.fileUrl.split(",")[1] || "")}
@@ -1220,7 +1243,12 @@ export default function PetHealthcareDashboard() {
 
       {/* ---------------- Add New Pet Modal ---------------- */}
       {showAddPetModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddPetModal(false);
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4"
+        >
           <form
             onSubmit={handleAddPetSubmit}
             className="w-full max-w-md space-y-4 rounded-3xl bg-white p-6 md:p-8 shadow-2xl border border-slate-100"

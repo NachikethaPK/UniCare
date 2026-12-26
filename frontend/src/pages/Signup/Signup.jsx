@@ -14,22 +14,52 @@ import {
   FiNavigation,
   FiCheckCircle,
   FiLoader,
-  FiAward,
-  FiFileText,
 } from "react-icons/fi";
 import { FaUserMd } from "react-icons/fa";
 import ThemeToggle from "../../components/common/ThemeToggle";
 import UniCareLogo from "../../components/common/UniCareLogo";
 import { quickValidateEmail, verifyEmailLegitimacy } from "../../utils/emailValidator";
 
+const resolvePostAuthRoute = (role, redirectFrom) => {
+  const defaultRoute =
+    role === "hospital"
+      ? "/hospital-portal"
+      : role === "doctor"
+      ? "/doctor-portal"
+      : "/dashboard";
+
+  if (!redirectFrom || typeof redirectFrom !== "string") {
+    return defaultRoute;
+  }
+
+  if (role === "hospital") {
+    return redirectFrom.startsWith("/hospital") ? redirectFrom : defaultRoute;
+  }
+  if (role === "doctor") {
+    return redirectFrom.startsWith("/doctor") ? redirectFrom : defaultRoute;
+  }
+  if (redirectFrom.startsWith("/hospital") || redirectFrom.startsWith("/doctor")) {
+    return defaultRoute;
+  }
+  return redirectFrom;
+};
+
 function Signup() {
   const [searchParams] = useSearchParams();
-  const initialRole = searchParams.get("role") === "hospital"
+  const roleParam = searchParams.get("role");
+  const initialRole = roleParam === "hospital"
     ? "hospital"
-    : searchParams.get("role") === "doctor"
+    : roleParam === "doctor"
     ? "doctor"
     : "patient";
   const [roleTab, setRoleTab] = useState(initialRole);
+  const [prevRoleParam, setPrevRoleParam] = useState(roleParam);
+  if (roleParam !== prevRoleParam) {
+    setPrevRoleParam(roleParam);
+    if (roleParam === "hospital" || roleParam === "doctor" || roleParam === "patient") {
+      setRoleTab(roleParam);
+    }
+  }
 
   // Patient Fields
   const [name, setName] = useState("");
@@ -50,7 +80,6 @@ function Signup() {
   const [licenseNo, setLicenseNo] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("Bangalore");
-  const [phone, setPhone] = useState("");
   const [emergencyContact, setEmergencyContact] = useState("");
   const [lat, setLat] = useState(12.9716);
   const [lng, setLng] = useState(77.5946);
@@ -68,17 +97,10 @@ function Signup() {
 
   useEffect(() => {
     if (user) {
-      const destination = redirectFrom || (user.role === "hospital" ? "/hospital-portal" : user.role === "doctor" ? "/doctor-portal" : "/dashboard");
+      const destination = resolvePostAuthRoute(user.role, redirectFrom);
       navigate(destination, { replace: true });
     }
   }, [user, redirectFrom, navigate]);
-
-  useEffect(() => {
-    const roleParam = searchParams.get("role");
-    if (roleParam === "hospital" || roleParam === "doctor" || roleParam === "patient") {
-      setRoleTab(roleParam);
-    }
-  }, [searchParams]);
 
   const validateCurrentEmail = async (val) => {
     const targetEmail = (val !== undefined ? val : email).trim();
@@ -151,8 +173,8 @@ function Signup() {
         city: city.trim(),
         lat: Number(lat),
         lng: Number(lng),
-        phone: phone.trim(),
-        emergencyContact: emergencyContact.trim() || phone.trim(),
+        phone: emergencyContact.trim(),
+        emergencyContact: emergencyContact.trim(),
       };
       result = await register(hospitalName, email, password, "hospital", hospitalDetails);
     } else if (roleTab === "doctor") {
@@ -174,7 +196,8 @@ function Signup() {
 
     setLoading(false);
     if (result.success) {
-      const destination = redirectFrom || (roleTab === "hospital" ? "/hospital-portal" : roleTab === "doctor" ? "/doctor-portal" : "/dashboard");
+      const role = result.user?.role || roleTab;
+      const destination = resolvePostAuthRoute(role, redirectFrom);
       navigate(destination, { replace: true });
     } else {
       setError(result.message);

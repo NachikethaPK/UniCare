@@ -1,11 +1,33 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { FaCalendarAlt, FaClock, FaEdit, FaTimes, FaUserMd, FaBell, FaBellSlash, FaEnvelope } from "react-icons/fa";
 import { useAppointments } from "../../context/AppointmentContext";
+
+function to24HourTime(timeStr) {
+  if (!timeStr) return "";
+  if (/^\d{2}:\d{2}$/.test(timeStr)) return timeStr;
+  const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return timeStr;
+  let hours = parseInt(match[1], 10);
+  const mins = match[2];
+  const period = match[3].toUpperCase();
+  if (period === "PM" && hours < 12) hours += 12;
+  if (period === "AM" && hours === 12) hours = 0;
+  return `${String(hours).padStart(2, "0")}:${mins}`;
+}
 
 function UpcomingAppointments() {
   const { appointments, cancelAppointment, updateAppointment } = useAppointments();
   const [editing, setEditing] = useState(null);
   const upcoming = appointments.filter((item) => item.status === "Upcoming");
+
+  useEffect(() => {
+    if (!editing) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setEditing(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editing]);
   
   const save = (event) => {
     event.preventDefault();
@@ -113,12 +135,14 @@ function UpcomingAppointments() {
 
                 <div className="mt-4 flex gap-2 md:justify-end">
                   <button
-                    onClick={() => setEditing(item)}
+                    type="button"
+                    onClick={() => setEditing({ ...item, time: to24HourTime(item.time) })}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition cursor-pointer"
                   >
                     <FaEdit /> Edit
                   </button>
                   <button
+                    type="button"
                     onClick={() => cancelAppointment(item.id)}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-100 dark:border-red-900/50 px-3.5 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 transition cursor-pointer"
                   >
@@ -134,7 +158,12 @@ function UpcomingAppointments() {
       </div>
 
       {editing && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditing(null);
+          }}
+          className="fixed inset-0 z-50 grid place-items-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in"
+        >
           <form onSubmit={save} className="w-full max-w-md space-y-4 rounded-3xl bg-white dark:bg-slate-900 p-6 md:p-8 shadow-2xl border border-slate-100 dark:border-slate-800">
             <h3 className="text-xl font-bold text-slate-800 dark:text-white">Edit Appointment</h3>
             

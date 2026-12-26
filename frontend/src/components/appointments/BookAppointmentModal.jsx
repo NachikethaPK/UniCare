@@ -1,7 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useAppointments } from "../../context/AppointmentContext";
 import { useAuth } from "../../context/AuthContext";
 import { FaBell, FaPlus, FaEnvelope } from "react-icons/fa";
+
+const DEFAULT_DOCTORS = [
+  { name: "Dr. Ananya Rao", speciality: "Cardiologist", email: "ananya.rao@hospital.unicare" },
+  { name: "Dr. Vivek Sharma", speciality: "Dermatologist", email: "vivek.sharma@hospital.unicare" },
+  { name: "Dr. Sneha Kapoor", speciality: "Neurologist", email: "sneha.kapoor@hospital.unicare" },
+];
 
 function BookAppointmentModal({ open, onClose, selectedDoctor = "", onOpenAddDoctor }) {
   const { addAppointment, customDoctors } = useAppointments();
@@ -19,19 +25,21 @@ function BookAppointmentModal({ open, onClose, selectedDoctor = "", onOpenAddDoc
   });
   const [successMsg, setSuccessMsg] = useState(false);
 
-  const defaultDoctors = [
-    { name: "Dr. Ananya Rao", speciality: "Cardiologist", email: "ananya.rao@hospital.unicare" },
-    { name: "Dr. Vivek Sharma", speciality: "Dermatologist", email: "vivek.sharma@hospital.unicare" },
-    { name: "Dr. Sneha Kapoor", speciality: "Neurologist", email: "sneha.kapoor@hospital.unicare" },
-  ];
+  const allDoctors = useMemo(
+    () => [
+      ...DEFAULT_DOCTORS,
+      ...customDoctors.map((d) => ({ name: d.name, speciality: d.speciality, email: d.email || "" })),
+    ],
+    [customDoctors]
+  );
 
-  const allDoctors = [
-    ...defaultDoctors,
-    ...customDoctors.map((d) => ({ name: d.name, speciality: d.speciality, email: d.email || "" })),
-  ];
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevSelectedDoctor, setPrevSelectedDoctor] = useState(selectedDoctor);
 
-  useEffect(() => {
-    if (selectedDoctor) {
+  if (open !== prevOpen || selectedDoctor !== prevSelectedDoctor) {
+    setPrevOpen(open);
+    setPrevSelectedDoctor(selectedDoctor);
+    if (open && selectedDoctor) {
       const match = allDoctors.find((d) => d.name === selectedDoctor);
       setForm((prev) => ({
         ...prev,
@@ -41,7 +49,16 @@ function BookAppointmentModal({ open, onClose, selectedDoctor = "", onOpenAddDoc
         speciality: match ? match.speciality : prev.speciality,
       }));
     }
-  }, [selectedDoctor, open]);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -113,7 +130,12 @@ function BookAppointmentModal({ open, onClose, selectedDoctor = "", onOpenAddDoc
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-50 p-4 animate-in fade-in">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-50 p-4 animate-in fade-in"
+    >
       <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg p-6 md:p-8 shadow-2xl border border-slate-100 dark:border-slate-800 relative max-h-[90vh] overflow-y-auto">
         <h2 className="text-2xl md:text-3xl font-extrabold text-slate-800 dark:text-white mb-2">
           Book Appointment

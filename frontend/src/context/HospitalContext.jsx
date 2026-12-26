@@ -43,30 +43,6 @@ const initialRosters = {
       contact: "Ext 412 / +91 98765 43288",
       experience: "9 Years",
     },
-    {
-      id: "doc-hosp-4",
-      name: "Dr. Karthik Reddy",
-      email: "karthik.r@apollo.unicare",
-      speciality: "General Physician & Triage",
-      department: "Emergency Triage",
-      status: "Available",
-      shift: "09:00 AM - 05:00 PM",
-      room: "Triage Station 1",
-      contact: "Ext 403 / +91 98765 43222",
-      experience: "7 Years",
-    },
-    {
-      id: "doc-hosp-5",
-      name: "Dr. Meenakshi Sundaram",
-      email: "meenakshi.s@apollo.unicare",
-      speciality: "Pediatric Critical Care",
-      department: "Pediatric ICU",
-      status: "Available",
-      shift: "08:00 AM - 04:00 PM",
-      room: "PICU Wing B",
-      contact: "Ext 418 / +91 98765 43233",
-      experience: "11 Years",
-    },
   ],
 };
 
@@ -78,25 +54,15 @@ export const HospitalProvider = ({ children }) => {
   const hospitalName = user?.name || "Apollo Multispeciality Hospital";
   const storageKey = `unicare_hospital_roster_${hospitalId}`;
 
-  // Hospital Doctors Roster
-  const [hospitalDoctors, setHospitalDoctors] = useState(() => {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        console.error(e);
-      }
-    }
-    return initialRosters.default;
-  });
+  const [hospitalDoctors, setHospitalDoctors] = useState([]);
 
-  // Sync with API
   const refreshDoctors = useCallback(async () => {
-    if (!user) return;
+    if (!user || user.role !== "hospital") return;
     try {
-      const res = await api.get(`/hospital-doctors?hospitalId=${hospitalId}&hospitalName=${encodeURIComponent(hospitalName)}`);
-      if (res.data && Array.isArray(res.data) && res.data.length > 0) {
+      const res = await api.get(
+        `/hospital-doctors?hospitalId=${hospitalId}&hospitalName=${encodeURIComponent(hospitalName)}`
+      );
+      if (Array.isArray(res.data)) {
         setHospitalDoctors(res.data.map((d) => ({ ...d, id: d._id || d.id })));
       }
     } catch {
@@ -104,14 +70,39 @@ export const HospitalProvider = ({ children }) => {
     }
   }, [user, hospitalId, hospitalName]);
 
-  useEffect(() => {
-    if (user?.role === "hospital") {
-      refreshDoctors();
+  const hospitalSyncKey = user?.role === "hospital" ? storageKey : "none";
+  const [prevHospitalSyncKey, setPrevHospitalSyncKey] = useState(null);
+
+  if (hospitalSyncKey !== prevHospitalSyncKey) {
+    setPrevHospitalSyncKey(hospitalSyncKey);
+    if (!user || user.role !== "hospital") {
+      setHospitalDoctors([]);
+    } else {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        try {
+          setHospitalDoctors(JSON.parse(saved));
+        } catch {
+          setHospitalDoctors([]);
+        }
+      } else if (user.email?.endsWith("@hospital.unicare")) {
+        setHospitalDoctors(initialRosters.default);
+      } else {
+        setHospitalDoctors([]);
+      }
     }
+  }
+
+  useEffect(() => {
+    if (!user || user.role !== "hospital") return;
+    const timer = setTimeout(() => {
+      refreshDoctors();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [user, refreshDoctors]);
 
   useEffect(() => {
-    if (user?.role === "hospital" || user) {
+    if (user?.role === "hospital") {
       localStorage.setItem(storageKey, JSON.stringify(hospitalDoctors));
     }
   }, [hospitalDoctors, storageKey, user]);
@@ -126,7 +117,6 @@ export const HospitalProvider = ({ children }) => {
     });
   }, [requests, hospitalId, hospitalName]);
 
-  // Post blood emergency
   const postBloodEmergency = async (form) => {
     const newAlert = {
       hospitalId,
@@ -147,7 +137,6 @@ export const HospitalProvider = ({ children }) => {
     return await addHospitalRequest(newAlert);
   };
 
-  // Update Doctor on-duty status
   const updateDoctorStatus = async (id, status) => {
     try {
       await api.put(`/hospital-doctors/${id}`, { status });
@@ -160,7 +149,6 @@ export const HospitalProvider = ({ children }) => {
     );
   };
 
-  // Add doctor to roster
   const addDoctorToRoster = async (docData) => {
     const newDoc = {
       id: "doc-hosp-" + Date.now(),
@@ -190,7 +178,6 @@ export const HospitalProvider = ({ children }) => {
     return newDoc;
   };
 
-  // Delete doctor from roster
   const removeDoctorFromRoster = async (id) => {
     try {
       await api.delete(`/hospital-doctors/${id}`);
@@ -221,4 +208,5 @@ export const HospitalProvider = ({ children }) => {
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useHospital = () => useContext(HospitalContext);

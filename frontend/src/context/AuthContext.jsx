@@ -152,7 +152,7 @@ export function AuthProvider({ children }) {
     }
     return null;
   });
-  const [loading, setLoading] = useState(false);
+  const [loading] = useState(false);
 
   useEffect(() => {
     localStorage.setItem("unicare_registered_accounts", JSON.stringify(registeredAccounts));
@@ -177,7 +177,15 @@ export function AuthProvider({ children }) {
       setUser(resUser);
       return { success: true, user: resUser };
     } catch (error) {
-      // Backend error or offline fallback - check registered accounts
+      // If server responded with an explicit auth error, return it directly
+      if (error.response) {
+        return {
+          success: false,
+          message: error.response.data?.message || "Invalid credentials. Please try again.",
+        };
+      }
+
+      // Offline fallback when server is unreachable
       const foundAccount = registeredAccounts.find(
         (acc) => acc.email.trim().toLowerCase() === cleanEmail
       );
@@ -390,6 +398,39 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const updatePassword = async (newPassword) => {
+    if (!newPassword || newPassword.trim().length < 6) {
+      return { success: false, message: "Password must be at least 6 characters long." };
+    }
+    try {
+      await api.put("/auth/password", { newPassword: newPassword.trim() });
+      if (user?.email) {
+        setRegisteredAccounts((prev) =>
+          prev.map((acc) =>
+            acc.email.toLowerCase() === user.email.toLowerCase()
+              ? { ...acc, password: newPassword.trim() }
+              : acc
+          )
+        );
+      }
+      return { success: true, message: "Password updated successfully!" };
+    } catch (error) {
+      if (error.response?.data?.message) {
+        return { success: false, message: error.response.data.message };
+      }
+      if (user?.email) {
+        setRegisteredAccounts((prev) =>
+          prev.map((acc) =>
+            acc.email.toLowerCase() === user.email.toLowerCase()
+              ? { ...acc, password: newPassword.trim() }
+              : acc
+          )
+        );
+      }
+      return { success: true, message: "Password updated locally!" };
+    }
+  };
+
   const logout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
@@ -406,6 +447,7 @@ export function AuthProvider({ children }) {
         loading,
         login,
         register,
+        updatePassword,
         logout,
         isHospital: user?.role === "hospital",
         isAdmin: user?.role === "admin",

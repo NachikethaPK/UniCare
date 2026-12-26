@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import DashboardLayout from "../../components/layout/DashboardLayout";
 import SummaryCards from "../../components/dashboard/SummaryCards";
 import AppointmentCard from "../../components/dashboard/AppointmentCard";
@@ -11,26 +11,20 @@ import { useAuth } from "../../context/AuthContext";
 import { useProfile } from "../../context/ProfileContext";
 import { useFamily } from "../../context/FamilyContext";
 import {
-  FiCheckCircle,
-  FiPlus,
   FiCalendar,
-  FiDroplet,
   FiHeart,
   FiFileText,
   FiCpu,
   FiShield,
-  FiActivity,
   FiLayers,
   FiUser,
-  FiCompass,
 } from "react-icons/fi";
-import { FaTint, FaHospital } from "react-icons/fa";
+import { FaTint } from "react-icons/fa";
 
 function Dashboard() {
   const { user } = useAuth();
   const { profile } = useProfile();
   const { activeProfile } = useFamily();
-  const navigate = useNavigate();
 
   // Segregated Feature View Filter
   const [activeFilter, setActiveFilter] = useState("all");

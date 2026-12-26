@@ -5,6 +5,8 @@ import Appointment from "../models/Appointment.js";
 import BloodRequest from "../models/BloodRequest.js";
 import HealthRecord from "../models/HealthRecord.js";
 import Pet from "../models/Pet.js";
+import HospitalDoctor from "../models/HospitalDoctor.js";
+import PatientHistory from "../models/PatientHistory.js";
 
 const router = Router();
 
@@ -52,6 +54,8 @@ router.get("/status", async (_, res) => {
       counts.bloodRequests = await BloodRequest.countDocuments().catch(() => 0);
       counts.records = await HealthRecord.countDocuments().catch(() => 0);
       counts.pets = await Pet.countDocuments().catch(() => 0);
+      counts.hospitalDoctors = await HospitalDoctor.countDocuments().catch(() => 0);
+      counts.patientHistories = await PatientHistory.countDocuments().catch(() => 0);
     } catch (e) {
       console.warn("Could not query collection stats:", e.message);
     }

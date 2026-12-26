@@ -3,12 +3,18 @@ import api from "../services/api";
 
 const AIContext = createContext();
 
-const PRECONFIGURED_GEMINI_KEY = "AIzaSyCW5V8QqFc_xWMRG-30qBr6nmHBSZvFrlA";
+const LEGACY_REVOKED_KEY = "AIzaSyCW5V8QqFc_xWMRG-30qBr6nmHBSZvFrlA";
+const DEPRECATED_MODELS = new Set([
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.5-pro",
+  "gemini-1.5-flash",
+]);
 
 const DEFAULT_CONFIG = {
   provider: "gemini",
-  model: "gemini-3.5-flash",
-  apiKey: PRECONFIGURED_GEMINI_KEY,
+  model: "gemini-3.5-flash-lite",
+  apiKey: "",
   baseUrl: "https://generativelanguage.googleapis.com/v1beta",
   temperature: 0.7,
 };
@@ -20,21 +26,76 @@ Format your answers clearly with bullet points, bold text, and safety triage ale
 const initialMessages = [
   {
     role: "assistant",
-    content: "👋 Hello! I am your **UniCare AI Health & Veterinary Companion**.\n\nYou can ask me anything about:\n- 🩺 **Symptoms & Triage** (Fever, pain, blood pressure, pediatric care)\n- 🐾 **Pet Healthcare** (Dog/cat nutrition, safe medications, toxic substance checks)\n- 💊 **Medications & Safety** (Dosages, drug interactions, precautions)\n- 📋 **Lab Reports & Vitals** (Blood panels, cholesterol, diagnostic interpretation)\n\n*How can I help you or your family/pets today?*",
+    content:
+      "👋 Hello! I am your **UniCare AI Health & Veterinary Companion**.\n\nYou can ask me anything about:\n- 🩺 **Symptoms & Triage** (Fever, pain, blood pressure, pediatric care)\n- 🐾 **Pet Healthcare** (Dog/cat nutrition, safe medications, toxic substance checks)\n- 💊 **Medications & Safety** (Dosages, drug interactions, precautions)\n- 📋 **Lab Reports & Vitals** (Blood panels, cholesterol, diagnostic interpretation)\n\n*How can I help you or your family/pets today?*",
   },
 ];
+
+const STATIC_PROVIDERS = {
+  gemini: {
+    name: "Google Gemini",
+    default_model: "gemini-3.5-flash-lite",
+    models: [
+      "gemini-3.5-flash-lite",
+      "gemini-flash-lite-latest",
+      "gemini-3.5-flash",
+      "gemini-3.6-flash",
+      "gemini-3.8-flash",
+    ],
+    is_free: true,
+    get_key_url: "https://aistudio.google.com/app/apikey",
+  },
+  groq: {
+    name: "Groq Cloud",
+    default_model: "llama-3.3-70b-versatile",
+    models: [
+      "llama-3.3-70b-versatile",
+      "llama-3.1-8b-instant",
+      "deepseek-r1-distill-llama-70b",
+    ],
+    is_free: true,
+    get_key_url: "https://console.groq.com/keys",
+  },
+  openrouter: {
+    name: "OpenRouter",
+    default_model: "meta-llama/llama-3.3-70b-instruct:free",
+    models: [
+      "meta-llama/llama-3.3-70b-instruct:free",
+      "deepseek/deepseek-r1:free",
+      "mistralai/mistral-7b-instruct:free",
+    ],
+    is_free: true,
+    get_key_url: "https://openrouter.ai/keys",
+  },
+  custom: {
+    name: "Custom OpenAI-Compatible API",
+    default_model: "default",
+    models: ["default", "llama3", "mistral", "custom"],
+    base_url: "http://localhost:11434/v1",
+    is_free: true,
+    get_key_url: "https://ollama.com",
+  },
+};
+
+function sanitizeSavedConfig(raw) {
+  const merged = { ...DEFAULT_CONFIG, ...raw };
+  if (merged.apiKey === LEGACY_REVOKED_KEY) {
+    merged.apiKey = "";
+  }
+  if (merged.provider === "gemini" && DEPRECATED_MODELS.has(merged.model)) {
+    merged.model = "gemini-3.5-flash-lite";
+  }
+  return merged;
+}
 
 export function AIProvider({ children }) {
   const [config, setConfig] = useState(() => {
     try {
       const saved = localStorage.getItem("unicare_ai_config");
       if (saved) {
-        const parsed = JSON.parse(saved);
-        // Ensure apiKey is populated if empty
-        if (!parsed.apiKey && parsed.provider === "gemini") {
-          parsed.apiKey = PRECONFIGURED_GEMINI_KEY;
-        }
-        return { ...DEFAULT_CONFIG, ...parsed };
+        const sanitized = sanitizeSavedConfig(JSON.parse(saved));
+        localStorage.setItem("unicare_ai_config", JSON.stringify(sanitized));
+        return sanitized;
       }
       return DEFAULT_CONFIG;
     } catch {
@@ -52,55 +113,51 @@ export function AIProvider({ children }) {
   });
 
   const [isThinking, setIsThinking] = useState(false);
-  const [providers, setProviders] = useState({});
+  const [providers, setProviders] = useState(STATIC_PROVIDERS);
 
   useEffect(() => {
-    // Fetch available providers from server if accessible
-    api.get("/ai/providers")
+    api
+      .get("/ai/providers")
       .then((res) => {
         if (res.data?.providers) {
           setProviders(res.data.providers);
         }
       })
       .catch(() => {
-        // Fallback static providers list if backend is starting
-        setProviders({
-          gemini: {
-            name: "Google Gemini",
-            default_model: "gemini-3.5-flash",
-            models: ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.7-flash"],
-            is_free: true,
-            get_key_url: "https://aistudio.google.com/app/apikey"
-          },
-          groq: {
-            name: "Groq Cloud",
-            default_model: "llama-3.3-70b-versatile",
-            models: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "deepseek-r1-distill-llama-70b"],
-            is_free: true,
-            get_key_url: "https://console.groq.com/keys"
-          }
-        });
+        setProviders(STATIC_PROVIDERS);
       });
   }, []);
 
   const updateConfig = (newSettings) => {
     setConfig((prev) => {
-      const updated = { ...prev, ...newSettings };
+      const updated = sanitizeSavedConfig({ ...prev, ...newSettings });
       localStorage.setItem("unicare_ai_config", JSON.stringify(updated));
       return updated;
     });
   };
 
-  // Direct client-side fallback calling (ensures 100% uptime even if local server port 5000 is stopped)
+  // Direct client-side fallback calling (used only if backend server is offline and user provided a key)
   const callDirectClientAI = async (conversationMessages, activeConfig) => {
     const provider = activeConfig.provider || "gemini";
-    const apiKey = activeConfig.apiKey || PRECONFIGURED_GEMINI_KEY;
+    const apiKey = activeConfig.apiKey?.trim();
     const model = activeConfig.model || "gemini-3.5-flash";
+
+    if (!apiKey) {
+      throw new Error(
+        "UniCare backend server is unreachable and no personal API key is configured in AI Settings."
+      );
+    }
 
     if (provider === "gemini") {
       const cleanModel = model.replace("models/", "");
-      const modelsToTry = [cleanModel, "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"];
-      
+      const modelsToTry = [
+        cleanModel,
+        "gemini-3.5-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-flash-lite-latest",
+      ];
+
       const contents = conversationMessages.map((m) => ({
         role: m.role === "assistant" ? "model" : "user",
         parts: [{ text: m.content }],
@@ -109,16 +166,22 @@ export function AIProvider({ children }) {
       const payload = {
         system_instruction: { parts: [{ text: DEFAULT_SYSTEM_PROMPT }] },
         contents,
-        generationConfig: { temperature: activeConfig.temperature || 0.7, maxOutputTokens: 2048 },
+        generationConfig: {
+          temperature: activeConfig.temperature || 0.7,
+          maxOutputTokens: 2048,
+        },
       };
 
       for (const m of modelsToTry) {
         try {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            }
+          );
 
           if (res.ok) {
             const data = await res.json();
@@ -131,7 +194,7 @@ export function AIProvider({ children }) {
           // Continue to next fallback model
         }
       }
-      throw new Error("Unable to reach Google Gemini directly. Please check your internet connection.");
+      throw new Error("Unable to reach Google Gemini directly. Please verify your API key in AI Settings.");
     } else if (provider === "groq") {
       const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
@@ -157,7 +220,7 @@ export function AIProvider({ children }) {
       return {
         content: data.choices?.[0]?.message?.content || "No response generated.",
         provider: "groq",
-        model: model,
+        model,
       };
     }
 
@@ -178,13 +241,13 @@ export function AIProvider({ children }) {
       let aiContent = "";
       let providerName = config.provider;
       let modelName = config.model;
+      let isErrorReply = false;
 
       try {
-        // Attempt 1: Call backend API
         const payload = {
           messages: newHistory.map((m) => ({ role: m.role, content: m.content })),
           provider: config.provider,
-          apiKey: config.apiKey || PRECONFIGURED_GEMINI_KEY,
+          apiKey: config.apiKey || undefined,
           model: config.model || "gemini-3.5-flash",
           baseUrl: config.baseUrl || undefined,
           temperature: config.temperature || 0.7,
@@ -195,9 +258,9 @@ export function AIProvider({ children }) {
         aiContent = data.content || "No response generated.";
         providerName = data.provider || config.provider;
         modelName = data.model || config.model;
+        isErrorReply = Boolean(data.error || data.needs_key);
       } catch (backendError) {
         console.warn("Backend API unreachable, activating direct client fallback:", backendError.message);
-        // Attempt 2: Fallback directly to provider API
         const directResult = await callDirectClientAI(newHistory, config);
         aiContent = directResult.content;
         providerName = directResult.provider;
@@ -209,6 +272,7 @@ export function AIProvider({ children }) {
         content: aiContent,
         provider: providerName,
         model: modelName,
+        ...(isErrorReply ? { isError: true } : {}),
       };
 
       setMessages((prev) => {
@@ -238,13 +302,16 @@ export function AIProvider({ children }) {
       const res = await api.post("/ai/test-key", { provider, apiKey, model });
       return res.data;
     } catch {
-      // Direct test fallback
       try {
         const testRes = await callDirectClientAI(
           [{ role: "user", content: "Reply with 'API key is verified and connected!' in one short sentence." }],
           { provider, apiKey, model, temperature: 0.1 }
         );
-        return { success: true, message: `Successfully connected to ${provider.toUpperCase()} (${testRes.model})!`, response: testRes.content };
+        return {
+          success: true,
+          message: `Successfully connected to ${provider.toUpperCase()} (${testRes.model})!`,
+          response: testRes.content,
+        };
       } catch (directErr) {
         return { success: false, message: directErr.message || "Failed to validate API key." };
       }

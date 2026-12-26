@@ -20,7 +20,7 @@ PROVIDERS_CONFIG = {
     "gemini": {
         "name": "Google Gemini",
         "default_model": "gemini-2.5-flash",
-        "models": ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash"],
+        "models": ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"],
         "base_url": "https://generativelanguage.googleapis.com/v1beta",
         "api_key_env": "GEMINI_API_KEY",
         "is_free": True,
@@ -160,7 +160,7 @@ class AIService:
         
         # Fallback list of models if specific model is 404
         model_candidates = [clean_model]
-        for fallback in ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.7-flash"]:
+        for fallback in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"]:
             if fallback not in model_candidates:
                 model_candidates.append(fallback)
 
@@ -384,7 +384,8 @@ class AIService:
             }
 
         base64_image = base64.b64encode(image_bytes).decode("utf-8")
-        valid_mime = mime_type if mime_type and mime_type.startswith("image/") else "image/jpeg"
+        # Gemini Vision supports image/* and application/pdf
+        valid_mime = mime_type if mime_type and (mime_type.startswith("image/") or mime_type == "application/pdf") else "image/jpeg"
 
         prompt = f"""You are an expert clinical and veterinary document OCR analyzer.
 Analyze this medical report, lab test, scan, or prescription image ('{filename}').
@@ -430,7 +431,7 @@ Return ONLY raw JSON in this format:
             }
         }
 
-        vision_candidates = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash"]
+        vision_candidates = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"]
 
         try:
             async with httpx.AsyncClient(timeout=40.0) as client:

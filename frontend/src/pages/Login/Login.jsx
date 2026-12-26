@@ -9,16 +9,47 @@ import {
   FiUser,
   FiPlusSquare,
   FiShield,
-  FiUserCheck,
 } from "react-icons/fi";
 import { FaUserMd } from "react-icons/fa";
 import ThemeToggle from "../../components/common/ThemeToggle";
 import UniCareLogo from "../../components/common/UniCareLogo";
 
+const resolvePostAuthRoute = (role, redirectFrom) => {
+  const defaultRoute =
+    role === "hospital"
+      ? "/hospital-portal"
+      : role === "doctor"
+      ? "/doctor-portal"
+      : "/dashboard";
+
+  if (!redirectFrom || typeof redirectFrom !== "string") {
+    return defaultRoute;
+  }
+
+  if (role === "hospital") {
+    return redirectFrom.startsWith("/hospital") ? redirectFrom : defaultRoute;
+  }
+  if (role === "doctor") {
+    return redirectFrom.startsWith("/doctor") ? redirectFrom : defaultRoute;
+  }
+  if (redirectFrom.startsWith("/hospital") || redirectFrom.startsWith("/doctor")) {
+    return defaultRoute;
+  }
+  return redirectFrom;
+};
+
 function Login() {
   const [searchParams] = useSearchParams();
-  const initialRole = searchParams.get("role") || (window.location.pathname.includes("doctor") ? "doctor" : "patient");
+  const queryRole = searchParams.get("role");
+  const initialRole = queryRole || (window.location.pathname.includes("doctor") ? "doctor" : "patient");
   const [roleTab, setRoleTab] = useState(initialRole); // "patient", "doctor", or "hospital"
+  const [prevQueryRole, setPrevQueryRole] = useState(queryRole);
+  if (queryRole !== prevQueryRole) {
+    setPrevQueryRole(queryRole);
+    if (queryRole === "patient" || queryRole === "doctor" || queryRole === "hospital") {
+      setRoleTab(queryRole);
+    }
+  }
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -32,7 +63,7 @@ function Login() {
 
   useEffect(() => {
     if (user) {
-      const destination = redirectFrom || (user.role === "hospital" ? "/hospital-portal" : user.role === "doctor" ? "/doctor-portal" : "/dashboard");
+      const destination = resolvePostAuthRoute(user.role, redirectFrom);
       navigate(destination, { replace: true });
     }
   }, [user, redirectFrom, navigate]);
@@ -44,7 +75,7 @@ function Login() {
     const result = await login(email, password);
     setLoading(false);
     if (result.success) {
-      const destination = redirectFrom || (result.user?.role === "hospital" ? "/hospital-portal" : result.user?.role === "doctor" ? "/doctor-portal" : "/dashboard");
+      const destination = resolvePostAuthRoute(result.user?.role, redirectFrom);
       navigate(destination, { replace: true });
     } else {
       setError(result.message);
@@ -59,7 +90,7 @@ function Login() {
     const result = await login(demoEmail, "password123");
     setLoading(false);
     if (result.success) {
-      const destination = redirectFrom || "/hospital-portal";
+      const destination = resolvePostAuthRoute(result.user?.role || "hospital", redirectFrom);
       navigate(destination, { replace: true });
     } else {
       setError(result.message);
@@ -74,7 +105,7 @@ function Login() {
     const result = await login(demoEmail, "password123");
     setLoading(false);
     if (result.success) {
-      const destination = redirectFrom || "/doctor-portal";
+      const destination = resolvePostAuthRoute(result.user?.role || "doctor", redirectFrom);
       navigate(destination, { replace: true });
     } else {
       setError(result.message);

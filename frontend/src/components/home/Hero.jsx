@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import {
   FiArrowRight,
-  FiShield,
   FiCheckCircle,
 } from "react-icons/fi";
 import { UniCareMark } from "../common/UniCareLogo";

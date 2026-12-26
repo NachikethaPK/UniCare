@@ -341,7 +341,9 @@ export function BloodDonationProvider({ children }) {
   }, [user]);
 
   // If a hospital user is logged in and not in the hospitals list, register it dynamically
-  useEffect(() => {
+  const [prevHospitalSync, setPrevHospitalSync] = useState(null);
+  if (user !== prevHospitalSync) {
+    setPrevHospitalSync(user);
     if (user?.role === "hospital" && user?.hospitalDetails) {
       setHospitals((prev) => {
         const exists = prev.some((h) => h.id === user.id || h.name.toLowerCase() === user.name.toLowerCase());
@@ -363,7 +365,7 @@ export function BloodDonationProvider({ children }) {
         return prev;
       });
     }
-  }, [user]);
+  }
 
   // Haversine formula to compute distance in km
   const computeDistanceKm = (lat1, lon1, lat2, lon2) => {

@@ -24,10 +24,13 @@ export function HealthRecordProvider({ children }) {
     }
     return userId === "demo-user-123" ? demoRecords : [];
   });
+  const [prevUserId, setPrevUserId] = useState(userId);
 
-  // Re-sync when logged in user changes
-  useEffect(() => {
-    if (user) {
+  if (userId !== prevUserId) {
+    setPrevUserId(userId);
+    if (!user) {
+      setRecords([]);
+    } else {
       const saved = localStorage.getItem(`unicare_records_${userId}`);
       if (saved) {
         try {
@@ -38,22 +41,26 @@ export function HealthRecordProvider({ children }) {
       } else {
         setRecords(userId === "demo-user-123" ? demoRecords : []);
       }
-
-      const fetchRecords = async () => {
-        try {
-          const res = await api.get(`/records?sort_order=${sortOrder}`);
-          if (res.data) {
-            setRecords(res.data.map(r => ({ ...r, id: r._id || r.id })));
-          }
-        } catch (error) {
-          console.warn("Using user-isolated local health record state:", error.message);
-        }
-      };
-      fetchRecords();
-    } else {
-      setRecords([]);
     }
-  }, [user, userId, sortOrder]);
+  }
+
+  // Re-sync when logged in user or sortOrder changes
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    const fetchRecords = async () => {
+      try {
+        const res = await api.get(`/records?sort_order=${sortOrder}`);
+        if (!cancelled && res.data) {
+          setRecords(res.data.map(r => ({ ...r, id: r._id || r.id })));
+        }
+      } catch (error) {
+        console.warn("Using user-isolated local health record state:", error.message);
+      }
+    };
+    fetchRecords();
+    return () => { cancelled = true; };
+  }, [user, sortOrder]);
 
   useEffect(() => {
     if (user) {
@@ -74,7 +81,11 @@ export function HealthRecordProvider({ children }) {
 
       const res = await api.post("/records/extract-date", formData, {
         headers: { "Content-Type": "multipart/form-data" },
+        timeout: 45000,
       });
+      
+      // If the backend itself fell back to today, still return the result
+      // so the UI can display the method/confidence info
       return res.data;
     } catch (err) {
       console.warn("Could not extract date via backend, falling back to local date:", err.message);
@@ -87,9 +98,11 @@ export function HealthRecordProvider({ children }) {
   };
 
   const addRecord = async (record) => {
-    const newRec = { ...record, id: "rec-" + Date.now(), userId };
+    const cleanRecord = { ...record };
+    delete cleanRecord.file;
+    const newRec = { ...cleanRecord, id: "rec-" + Date.now(), userId };
     try {
-      const res = await api.post("/records", record);
+      const res = await api.post("/records", cleanRecord);
       if (res.data?._id) newRec.id = res.data._id;
     } catch (error) {
       console.warn("Added health record locally for user:", error.message);

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import DashboardLayout from "../../components/layout/DashboardLayout";
 import { useAuth } from "../../context/AuthContext";
@@ -11,13 +11,9 @@ import {
   FiCalendar,
   FiMapPin,
   FiCheckCircle,
-  FiShield,
-  FiEdit2,
   FiLock,
   FiBell,
   FiUsers,
-  FiHeart,
-  FiActivity,
   FiSave,
   FiPlus,
   FiTrash2,
@@ -26,7 +22,7 @@ import {
 import { FaTint } from "react-icons/fa";
 
 export default function PersonalDetails() {
-  const { user } = useAuth();
+  const { user, updatePassword } = useAuth();
   const { profile, setProfile, contacts, setContacts, notifications, setNotifications } = useProfile();
   const { familyVault, updateHouseholdName, activeProfile, profiles } = useFamily();
 
@@ -43,20 +39,10 @@ export default function PersonalDetails() {
     allergies: profile?.allergies || "None reported",
     emergencyNotes: profile?.emergencyNotes || "",
   });
+  const [prevSyncKey, setPrevSyncKey] = useState({ profile, user, activeProfile });
 
-  // Family Name State - DEFAULTS TO EMPTY as requested!
-  const [familyName, setFamilyName] = useState(familyVault?.householdName || "");
-  const [isEditingFamilyName, setIsEditingFamilyName] = useState(false);
-
-  // New Emergency Contact State
-  const [newContact, setNewContact] = useState({ name: "", phone: "", relation: "Family" });
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-
-  const [notice, setNotice] = useState("");
-  const [copiedKey, setCopiedKey] = useState(false);
-
-  useEffect(() => {
+  if (prevSyncKey.profile !== profile || prevSyncKey.user !== user || prevSyncKey.activeProfile !== activeProfile) {
+    setPrevSyncKey({ profile, user, activeProfile });
     if (profile || user) {
       setFormData((prev) => ({
         ...prev,
@@ -72,11 +58,25 @@ export default function PersonalDetails() {
         emergencyNotes: profile?.emergencyNotes ?? prev.emergencyNotes,
       }));
     }
-  }, [profile, user, activeProfile]);
+  }
 
-  useEffect(() => {
-    setFamilyName(familyVault?.householdName || "");
-  }, [familyVault]);
+  // Family Name State - DEFAULTS TO EMPTY as requested!
+  const [familyName, setFamilyName] = useState(familyVault?.householdName || "");
+  const [prevVaultName, setPrevVaultName] = useState(familyVault?.householdName || "");
+  if ((familyVault?.householdName || "") !== prevVaultName) {
+    const nextVaultName = familyVault?.householdName || "";
+    setPrevVaultName(nextVaultName);
+    setFamilyName(nextVaultName);
+  }
+
+  // New Emergency Contact State
+  const [newContact, setNewContact] = useState({ name: "", phone: "", relation: "Family" });
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const [notice, setNotice] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [copiedKey, setCopiedKey] = useState(false);
 
   const handlePersonalSave = (e) => {
     e.preventDefault();
@@ -88,7 +88,6 @@ export default function PersonalDetails() {
   const handleFamilyNameSave = (e) => {
     e.preventDefault();
     updateHouseholdName(familyName);
-    setIsEditingFamilyName(false);
     setNotice("Family name saved successfully!");
     setTimeout(() => setNotice(""), 3500);
   };
@@ -108,16 +107,22 @@ export default function PersonalDetails() {
     setContacts(contacts.filter((_, i) => i !== index));
   };
 
-  const handlePasswordUpdate = (e) => {
+  const handlePasswordUpdate = async (e) => {
     e.preventDefault();
+    setPasswordError("");
     if (!newPassword || newPassword !== confirmPassword) {
-      alert("Passwords do not match or are empty!");
+      setPasswordError("Passwords do not match or are empty.");
       return;
     }
-    setNewPassword("");
-    setConfirmPassword("");
-    setNotice("Account password updated successfully!");
-    setTimeout(() => setNotice(""), 3500);
+    const res = await updatePassword(newPassword);
+    if (res.success) {
+      setNewPassword("");
+      setConfirmPassword("");
+      setNotice(res.message);
+      setTimeout(() => setNotice(""), 3500);
+    } else {
+      setPasswordError(res.message);
+    }
   };
 
   const handleCopyInvite = () => {
@@ -500,6 +505,10 @@ export default function PersonalDetails() {
                 <FiLock className="text-slate-700 w-4 h-4" />
                 <h3 className="text-sm font-bold text-slate-900">Security Credentials</h3>
               </div>
+
+              {passwordError && (
+                <p className="text-xs text-rose-600 font-semibold">{passwordError}</p>
+              )}
 
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">New Password</label>

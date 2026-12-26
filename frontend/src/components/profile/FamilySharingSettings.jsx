@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useFamily } from "../../context/FamilyContext";
 import { usePets } from "../../context/PetContext";
-import { FaUsers, FaKey, FaLock, FaUnlock, FaPlus, FaCopy, FaCheckCircle, FaShieldAlt, FaTrash, FaUserPlus, FaHistory, FaEdit, FaPaw } from "react-icons/fa";
+import { FaUsers, FaLock, FaUnlock, FaPlus, FaCopy, FaCheckCircle, FaShieldAlt, FaTrash, FaUserPlus, FaHistory, FaEdit, FaPaw } from "react-icons/fa";
 
 export default function FamilySharingSettings() {
   const { 
@@ -33,6 +33,20 @@ export default function FamilySharingSettings() {
   const [pinValue, setPinValue] = useState("");
   const [copied, setCopied] = useState(false);
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (!showAddMemberModal && !editingPinProfile && !editingMemberProfile && !showAddPetModal) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setShowAddMemberModal(false);
+        setEditingPinProfile(null);
+        setEditingMemberProfile(null);
+        setShowAddPetModal(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showAddMemberModal, editingPinProfile, editingMemberProfile, showAddPetModal]);
 
   const handleCopyInvite = () => {
     navigator.clipboard.writeText(familyVault.inviteCode || "FAM-UNICARE-8921");
@@ -406,7 +420,12 @@ export default function FamilySharingSettings() {
 
       {/* Add Family Member Modal */}
       {showAddMemberModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-in fade-in">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddMemberModal(false);
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-in fade-in"
+        >
           <form onSubmit={handleAddSubmit} className="bg-white rounded-3xl w-full max-w-md p-6 md:p-8 shadow-2xl border border-slate-100 space-y-4">
             <h3 className="text-2xl font-extrabold text-slate-800 flex items-center gap-2">
               <FaUserPlus className="text-indigo-600" /> Add Family Member Profile
@@ -508,7 +527,12 @@ export default function FamilySharingSettings() {
 
       {/* Edit 4-Digit PIN Modal */}
       {editingPinProfile && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-in fade-in">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditingPinProfile(null);
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-in fade-in"
+        >
           <form onSubmit={handleSavePin} className="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl border border-slate-100 space-y-4 text-center">
             <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl mx-auto">
               <FaLock />
@@ -548,7 +572,12 @@ export default function FamilySharingSettings() {
 
       {/* Edit Family Member Profile Modal */}
       {editingMemberProfile && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-in fade-in">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditingMemberProfile(null);
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-in fade-in"
+        >
           <form onSubmit={handleEditMemberSubmit} className="bg-white rounded-3xl w-full max-w-md p-6 md:p-8 shadow-2xl border border-slate-100 space-y-4">
             <h3 className="text-2xl font-extrabold text-slate-800 flex items-center gap-2">
               <FaEdit className="text-indigo-600" /> Edit Profile Information
@@ -587,8 +616,8 @@ export default function FamilySharingSettings() {
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Age</label>
                 <input
-                  required
                   type="text"
+                  placeholder="e.g. 28"
                   className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
                   value={editFormData.age}
                   onChange={(e) => setEditFormData({ ...editFormData, age: e.target.value })}
@@ -649,7 +678,12 @@ export default function FamilySharingSettings() {
 
       {/* Add Family Pet Modal */}
       {showAddPetModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-in fade-in">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddPetModal(false);
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-in fade-in"
+        >
           <form onSubmit={handleAddPetSubmit} className="bg-white rounded-3xl w-full max-w-md p-6 md:p-8 shadow-2xl border border-slate-100 space-y-4">
             <h3 className="text-2xl font-extrabold text-slate-800 flex items-center gap-2">
               <FaPaw className="text-emerald-600" /> Add Family Pet Profile

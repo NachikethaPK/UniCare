@@ -2,6 +2,8 @@ import Appointment from "../models/Appointment.js";
 import User from "../models/User.js";
 import { sendAppointmentEmail } from "../services/emailService.js";
 
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export const getAppointments = async (req, res) => {
   try {
     const appointments = await Appointment.find({ user: req.user.id });
@@ -20,19 +22,27 @@ export const createAppointment = async (req, res) => {
     const patientName = req.body.patientName || user?.name || "Patient";
     const patientEmail = req.body.patientEmail || user?.email || "";
 
+    const isDoctorSelfWalkIn =
+      user?.role === "doctor" &&
+      req.body.doctorEmail &&
+      user.email &&
+      req.body.doctorEmail.trim().toLowerCase() === user.email.trim().toLowerCase();
+
     // Asynchronously dispatch Gmail notification to doctor without blocking response
-    sendAppointmentEmail({
-      doctorEmail: req.body.doctorEmail,
-      doctorName: req.body.doctor,
-      patientName,
-      patientEmail,
-      date: req.body.date,
-      time: req.body.time,
-      speciality: req.body.speciality,
-      symptoms: req.body.symptoms,
-    }).catch((err) => {
-      console.error("[Email Notification Error]:", err.message);
-    });
+    if (!isDoctorSelfWalkIn) {
+      sendAppointmentEmail({
+        doctorEmail: req.body.doctorEmail,
+        doctorName: req.body.doctor,
+        patientName,
+        patientEmail,
+        date: req.body.date,
+        time: req.body.time,
+        speciality: req.body.speciality,
+        symptoms: req.body.symptoms,
+      }).catch((err) => {
+        console.error("[Email Notification Error]:", err.message);
+      });
+    }
 
     res.status(201).json(appointment);
   } catch (error) {
@@ -49,10 +59,10 @@ export const getDoctorSchedule = async (req, res) => {
 
     const conditions = [];
     if (doctorEmail) {
-      conditions.push({ doctorEmail: new RegExp(`^${doctorEmail}$`, "i") });
+      conditions.push({ doctorEmail: new RegExp(`^${escapeRegex(doctorEmail)}$`, "i") });
     }
     if (doctorName) {
-      conditions.push({ doctor: new RegExp(doctorName, "i") });
+      conditions.push({ doctor: new RegExp(escapeRegex(doctorName), "i") });
     }
 
     const query = conditions.length > 0 ? { $or: conditions } : {};

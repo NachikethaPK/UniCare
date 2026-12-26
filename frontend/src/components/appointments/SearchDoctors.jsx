@@ -1,6 +1,8 @@
 import { FaSearch } from "react-icons/fa";
 
-function SearchDoctors({ searchTerm, setSearchTerm, speciality, setSpeciality }) {
+function SearchDoctors({ searchTerm, setSearchTerm, speciality, setSpeciality, specialities = [] }) {
+  const options = specialities.length > 0 ? specialities : ["Cardiologist", "Dermatologist", "Neurologist"];
+
   return (
     <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/90 dark:border-slate-800 p-6 mb-8 transition-colors">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -25,9 +27,11 @@ function SearchDoctors({ searchTerm, setSearchTerm, speciality, setSpeciality })
           className="border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none transition"
         >
           <option value="">All Specialities</option>
-          <option value="Cardiologist">Cardiologist</option>
-          <option value="Dermatologist">Dermatologist</option>
-          <option value="Neurologist">Neurologist</option>
+          {options.map((spec) => (
+            <option key={spec} value={spec}>
+              {spec}
+            </option>
+          ))}
         </select>
 
       </div>

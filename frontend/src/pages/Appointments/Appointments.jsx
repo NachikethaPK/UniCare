@@ -47,7 +47,12 @@ function Appointments() {
 
   const allDoctors = useMemo(() => {
     return [...defaultDoctors, ...customDoctors];
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customDoctors]);
+
+  const specialities = useMemo(() => {
+    return Array.from(new Set(allDoctors.map((d) => d.speciality).filter(Boolean)));
+  }, [allDoctors]);
 
   const filteredDoctors = useMemo(() => {
     return allDoctors.filter((doctor) => {
@@ -81,6 +86,7 @@ function Appointments() {
         setSearchTerm={setSearchTerm}
         speciality={speciality}
         setSpeciality={setSpeciality}
+        specialities={specialities}
       />
 
       <DoctorCard

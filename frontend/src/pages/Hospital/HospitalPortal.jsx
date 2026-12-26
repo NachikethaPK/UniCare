@@ -1,25 +1,19 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useHospital } from "../../context/HospitalContext";
 import {
   FiDroplet,
-  FiAlertCircle,
   FiPlus,
   FiSearch,
   FiCheckCircle,
-  FiClock,
-  FiPhone,
-  FiMapPin,
   FiLogOut,
   FiX,
   FiCopy,
   FiTrash2,
-  FiActivity,
-  FiShield,
   FiRadio,
 } from "react-icons/fi";
-import { FaUserMd, FaHospital, FaStethoscope, FaSyringe } from "react-icons/fa";
+import { FaUserMd, FaHospital } from "react-icons/fa";
 import ThemeToggle from "../../components/common/ThemeToggle";
 import UniCareLogo from "../../components/common/UniCareLogo";
 
@@ -69,6 +63,18 @@ function HospitalPortal() {
   });
 
   const [copiedId, setCopiedId] = useState(null);
+
+  useEffect(() => {
+    if (!openBloodModal && !openDoctorModal) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setOpenBloodModal(false);
+        setOpenDoctorModal(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openBloodModal, openDoctorModal]);
 
   const handleLogout = () => {
     logout();
@@ -639,7 +645,12 @@ function HospitalPortal() {
 
       {/* MODAL 1: BROADCAST NEW BLOOD EMERGENCY */}
       {openBloodModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-50 p-4 animate-in fade-in">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpenBloodModal(false);
+          }}
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-50 p-4 animate-in fade-in"
+        >
           <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg p-6 md:p-8 shadow-2xl border border-slate-100 dark:border-slate-800 relative">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
               <div className="flex items-center gap-2">
@@ -649,6 +660,7 @@ function HospitalPortal() {
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setOpenBloodModal(false)}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600"
               >
@@ -787,7 +799,12 @@ function HospitalPortal() {
 
       {/* MODAL 2: ADD DOCTOR TO DUTY ROSTER */}
       {openDoctorModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-50 p-4 animate-in fade-in">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpenDoctorModal(false);
+          }}
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-50 p-4 animate-in fade-in"
+        >
           <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg p-6 md:p-8 shadow-2xl border border-slate-100 dark:border-slate-800 relative">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
               <div className="flex items-center gap-2">
@@ -797,6 +814,7 @@ function HospitalPortal() {
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setOpenDoctorModal(false)}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600"
               >

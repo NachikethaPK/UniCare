@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   FaDownload,
   FaFileMedical,
@@ -89,6 +89,18 @@ export default function HealthRecordsDashboard() {
   const [previewRecord, setPreviewRecord] = useState(null);
   const [notice, setNotice] = useState("");
 
+  useEffect(() => {
+    if (!showUploadModal && !previewRecord) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setShowUploadModal(false);
+        setPreviewRecord(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showUploadModal, previewRecord]);
+
   const readFileAsDataURL = (file) => {
     return new Promise((resolve) => {
       if (!file) resolve("#");
@@ -162,7 +174,7 @@ export default function HealthRecordsDashboard() {
 
   const save = async (e) => {
     e.preventDefault();
-    let fileUrl = "#";
+    let fileUrl;
     if (form.file) {
       fileUrl = await readFileAsDataURL(form.file);
     } else {
@@ -505,7 +517,12 @@ export default function HealthRecordsDashboard() {
 
       {/* Upload New Report Modal with Hybrid Date & Category OCR Extraction */}
       {showUploadModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-fadeIn">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowUploadModal(false);
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-fadeIn"
+        >
           <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl p-6 md:p-8 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
@@ -513,6 +530,7 @@ export default function HealthRecordsDashboard() {
                 <p className="text-xs text-slate-500 dark:text-slate-400">Report date, category & diagnostic tags are auto-detected by OCR AI.</p>
               </div>
               <button
+                type="button"
                 onClick={() => setShowUploadModal(false)}
                 className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition"
               >
@@ -700,7 +718,12 @@ export default function HealthRecordsDashboard() {
 
       {/* View/Preview Modal */}
       {previewRecord && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-fadeIn">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewRecord(null);
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center p-4 animate-fadeIn"
+        >
           <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl p-6 md:p-8 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4 max-h-[85vh] flex flex-col justify-between">
             <div className="flex justify-between items-start border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
@@ -721,6 +744,7 @@ export default function HealthRecordsDashboard() {
                 )}
               </div>
               <button
+                type="button"
                 onClick={() => setPreviewRecord(null)}
                 className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition cursor-pointer"
               >
@@ -732,6 +756,12 @@ export default function HealthRecordsDashboard() {
             <div className="flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700 min-h-[220px] flex flex-col items-center justify-center text-center">
               {previewRecord.fileUrl && previewRecord.fileUrl.startsWith("data:image") ? (
                 <img src={previewRecord.fileUrl} alt={previewRecord.title} className="max-h-72 object-contain rounded-xl shadow-sm" />
+              ) : previewRecord.fileUrl && previewRecord.fileUrl.startsWith("data:application/pdf") ? (
+                <iframe
+                  src={previewRecord.fileUrl}
+                  title={previewRecord.title}
+                  className="w-full h-80 rounded-xl border border-slate-200 dark:border-slate-700 bg-white"
+                />
               ) : previewRecord.fileUrl && previewRecord.fileUrl.startsWith("data:text") ? (
                 <pre className="text-xs font-mono text-slate-700 dark:text-slate-300 whitespace-pre-wrap text-left w-full">
                   {decodeURIComponent(previewRecord.fileUrl.split(",")[1] || "")}

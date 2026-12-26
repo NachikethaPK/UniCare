@@ -7,8 +7,11 @@ const healthRecordSchema = new mongoose.Schema(
     category: { type: String, required: true },
     date: { type: String, required: true },
     doctor: { type: String },
+    tags: { type: [String], default: [] },
     fileName: { type: String },
     fileUrl: { type: String },
+    fileType: { type: String },
+    summary: { type: String },
   },
   { timestamps: true }
 );

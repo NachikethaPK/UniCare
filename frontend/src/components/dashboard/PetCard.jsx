@@ -35,7 +35,7 @@ function PetCard() {
       {/* Pet List */}
       <div className="space-y-3">
         {pets.slice(0, 2).map((pet) => {
-          const petVaccines = vaccinations.filter((v) => v.petId === pet.id);
+          const petVaccines = vaccinations.filter((v) => (v.petId || v.pet) === (pet.id || pet._id));
           const latestVaccine = petVaccines[petVaccines.length - 1];
 
           return (

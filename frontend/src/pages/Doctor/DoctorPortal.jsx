@@ -1,11 +1,10 @@
-import { useState, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useDoctor } from "../../context/DoctorContext";
 import {
   FiCalendar,
   FiClock,
-  FiUser,
   FiFileText,
   FiPlus,
   FiSearch,
@@ -14,11 +13,8 @@ import {
   FiLogOut,
   FiMail,
   FiPhone,
-  FiAlertCircle,
   FiEdit,
   FiTrash2,
-  FiShield,
-  FiChevronRight,
   FiX,
   FiPrinter,
 } from "react-icons/fi";
@@ -75,6 +71,19 @@ function DoctorPortal() {
   });
 
   const [viewHistoryItem, setViewHistoryItem] = useState(null);
+
+  useEffect(() => {
+    if (!openHistoryModal && !openWalkInModal && !viewHistoryItem) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setOpenHistoryModal(false);
+        setOpenWalkInModal(false);
+        setViewHistoryItem(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openHistoryModal, openWalkInModal, viewHistoryItem]);
 
   const handleLogout = () => {
     logout();
@@ -780,7 +789,12 @@ function DoctorPortal() {
 
       {/* MODAL 1: ADD / EDIT PATIENT CLINICAL HISTORY */}
       {openHistoryModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-50 p-4 animate-in fade-in overflow-y-auto">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpenHistoryModal(false);
+          }}
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-50 p-4 animate-in fade-in overflow-y-auto"
+        >
           <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-2xl p-6 md:p-8 shadow-2xl border border-slate-100 dark:border-slate-800 relative max-h-[92vh] overflow-y-auto my-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
               <div className="flex items-center gap-2.5">
@@ -795,6 +809,7 @@ function DoctorPortal() {
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setOpenHistoryModal(false)}
                 className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               >
@@ -983,7 +998,12 @@ function DoctorPortal() {
 
       {/* MODAL 2: ADD WALK-IN PATIENT TO TODAY'S SCHEDULE */}
       {openWalkInModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-50 p-4 animate-in fade-in">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpenWalkInModal(false);
+          }}
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-50 p-4 animate-in fade-in"
+        >
           <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-lg p-6 md:p-8 shadow-2xl border border-slate-100 dark:border-slate-800 relative">
             <h3 className="text-xl font-extrabold text-slate-800 dark:text-white mb-1">
               Add Walk-In / Schedule Patient
@@ -1079,7 +1099,12 @@ function DoctorPortal() {
 
       {/* MODAL 3: VIEW / PRINT CLINICAL SUMMARY */}
       {viewHistoryItem && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-50 p-4 animate-in fade-in">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setViewHistoryItem(null);
+          }}
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-50 p-4 animate-in fade-in"
+        >
           <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-xl p-6 md:p-8 shadow-2xl border border-slate-100 dark:border-slate-800 relative">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
               <div className="flex items-center gap-2">
@@ -1089,6 +1114,7 @@ function DoctorPortal() {
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setViewHistoryItem(null)}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600"
               >
@@ -1143,12 +1169,14 @@ function DoctorPortal() {
 
             <div className="mt-6 flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
               <button
+                type="button"
                 onClick={() => window.print()}
                 className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5"
               >
                 <FiPrinter /> Print Clinical Summary
               </button>
               <button
+                type="button"
                 onClick={() => setViewHistoryItem(null)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
               >

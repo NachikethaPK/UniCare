@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useProfile } from "../../context/ProfileContext";
+import { useAuth } from "../../context/AuthContext";
 import { FaUser, FaUsers, FaPhoneAlt, FaLock, FaBell, FaCheckCircle, FaShieldAlt, FaExternalLinkAlt } from "react-icons/fa";
 import FamilySharingSettings from "./FamilySharingSettings";
 
 export default function ProfileDashboard() {
+  const { updatePassword } = useAuth();
   const { 
     profile, 
     setProfile, 
@@ -17,10 +19,16 @@ export default function ProfileDashboard() {
   } = useProfile();
 
   const [formData, setFormData] = useState(profile);
+  const [prevProfile, setPrevProfile] = useState(profile);
+  if (profile !== prevProfile) {
+    setPrevProfile(profile);
+    setFormData(profile);
+  }
   const [member, setMember] = useState("");
   const [contact, setContact] = useState("");
   const [password, setPassword] = useState("");
   const [notice, setNotice] = useState("");
+  const [passwordError, setPasswordError] = useState("");
   const [activeTab, setActiveTab] = useState("family");
 
   const addFamilyMember = (e) => {
@@ -44,12 +52,17 @@ export default function ProfileDashboard() {
     setTimeout(() => setNotice(""), 3000);
   };
 
-  const handlePasswordUpdate = (e) => {
+  const handlePasswordUpdate = async (e) => {
     e.preventDefault();
-    if (password.trim()) {
+    setPasswordError("");
+    if (!password.trim()) return;
+    const res = await updatePassword(password);
+    if (res.success) {
       setPassword("");
-      setNotice("Password updated successfully!");
+      setNotice(res.message);
       setTimeout(() => setNotice(""), 3000);
+    } else {
+      setPasswordError(res.message);
     }
   };
 
@@ -189,6 +202,7 @@ export default function ProfileDashboard() {
                 value={formData.gender || ""}
                 onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
               >
+                <option value="">Select Gender</option>
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
                 <option value="Other">Other</option>
@@ -266,10 +280,13 @@ export default function ProfileDashboard() {
             <h2 className="font-bold text-slate-800 text-base flex items-center gap-2">
               <FaLock className="text-slate-700" /> Security & Password
             </h2>
+            {passwordError && (
+              <p className="text-xs text-rose-600 font-semibold">{passwordError}</p>
+            )}
             <input
               type="password"
               className="w-full rounded-xl border border-slate-200 p-3 text-xs focus:ring-2 focus:ring-slate-500 outline-none"
-              placeholder="Enter new security password"
+              placeholder="Enter new security password (min 6 chars)"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

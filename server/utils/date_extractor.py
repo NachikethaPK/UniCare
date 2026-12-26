@@ -107,12 +107,12 @@ def extract_text_from_file_bytes(file_bytes: bytes, filename: str) -> str:
             text_parts = []
             for page in reader.pages:
                 extracted = page.extract_text()
-                if extracted:
+                if extracted and extracted.strip():
                     text_parts.append(extracted)
             return "\n".join(text_parts)
         except Exception as e:
             print(f"PDF extraction error: {e}")
-            return file_bytes.decode("utf-8", errors="ignore")
+            return ""
     else:
         try:
             return file_bytes.decode("utf-8")
@@ -203,6 +203,10 @@ Output format JSON:
             messages=[{"role": "user", "content": prompt}],
             temperature=0.1
         )
+        # Skip if the AI service returned an error (bad key, rate limit, etc.)
+        if response.get("error") or response.get("needs_key"):
+            print(f"AI NLP date extraction skipped: {response.get('content', 'AI error')[:100]}")
+            return None
         content = response.get("content", "").strip()
         json_match = re.search(r"\{[^{}]*\}", content, re.DOTALL)
         if json_match:
@@ -275,6 +279,7 @@ async def extract_clinical_date_from_file_or_text(
     Unified extractor for Images (PNG, JPG, JPEG, WEBP), PDFs, and raw text.
     - If Image file: uses Gemini Vision Multimodal AI to directly read the image and extract date, category, tags, title, doctor.
     - If PDF / Text: uses hybrid regex + AI NLP text model with automated category tagging.
+    - If PDF yields no extractable text (scanned/image-based PDF): falls back to Gemini Vision on the raw PDF bytes.
     """
     lower_name = filename.lower()
     is_image = (mime_type and mime_type.startswith("image/")) or any(lower_name.endswith(ext) for ext in [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff"])
@@ -295,6 +300,20 @@ async def extract_clinical_date_from_file_or_text(
         extracted_text = text
 
     if not extracted_text or not extracted_text.strip():
+        # Scanned / image-based PDF: no text layer found — try Gemini Vision OCR on the raw bytes
+        if file_bytes and lower_name.endswith(".pdf"):
+            print("PDF text extraction yielded no text (likely scanned/image PDF). Falling back to Vision OCR.")
+            try:
+                vision_result = await AIService.extract_date_from_image_vision(
+                    image_bytes=file_bytes,
+                    mime_type="application/pdf",
+                    filename=filename
+                )
+                if vision_result.get("method") != "fallback_today":
+                    return vision_result
+            except Exception as e:
+                print(f"Vision OCR fallback for scanned PDF failed: {e}")
+
         today_str = datetime.date.today().strftime("%Y-%m-%d")
         return {
             "date": today_str,

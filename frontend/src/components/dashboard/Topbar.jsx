@@ -1,20 +1,54 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FiSearch, FiBell, FiMenu, FiUser, FiLogOut, FiChevronDown } from "react-icons/fi";
 import { useAuth } from "../../context/AuthContext";
 import { useProfile } from "../../context/ProfileContext";
+import { useAppointments } from "../../context/AppointmentContext";
+import { usePets } from "../../context/PetContext";
 import FamilyProfileSwitcher from "../common/FamilyProfileSwitcher";
 import ThemeToggle from "../common/ThemeToggle";
 
 function Topbar({ onToggleMobile = () => {}, pageTitle = "Dashboard" }) {
   const { user, logout } = useAuth();
   const { profile } = useProfile();
+  const { appointments } = useAppointments();
+  const { pets, vaccinations } = usePets();
   const navigate = useNavigate();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
   const displayName = profile?.name || user?.name || "User";
+
+  const notificationsList = useMemo(() => {
+    const items = [];
+    const upcoming = appointments.filter((a) => a.status === "Upcoming");
+    if (upcoming.length > 0) {
+      const nextApp = upcoming[0];
+      items.push({
+        title: "Upcoming Consultation",
+        desc: `${nextApp.doctor} (${nextApp.speciality || "Consultation"}) on ${nextApp.date} at ${nextApp.time}.`,
+        link: "/appointments",
+      });
+    }
+    if (vaccinations.length > 0 && pets.length > 0) {
+      const nextVac = vaccinations[0];
+      const petObj = pets.find((p) => (p.id || p._id) === (nextVac.petId || nextVac.pet));
+      items.push({
+        title: `Pet Immunization${petObj ? `: ${petObj.name}` : ""}`,
+        desc: `${nextVac.name} — Next due: ${nextVac.nextDue || "Scheduled"}.`,
+        link: "/pets",
+      });
+    }
+    if (items.length === 0) {
+      items.push({
+        title: "All Caught Up",
+        desc: "No pending consultation or vaccination reminders right now.",
+        link: "/dashboard",
+      });
+    }
+    return items;
+  }, [appointments, vaccinations, pets]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -106,17 +140,22 @@ function Topbar({ onToggleMobile = () => {}, pageTitle = "Dashboard" }) {
             <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-slate-200 dark:border-slate-800 p-4 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
               <div className="flex justify-between items-center pb-2 border-b border-slate-100 dark:border-slate-800 mb-3">
                 <span className="text-xs font-bold text-slate-900 dark:text-white">Notifications</span>
-                <span className="text-[10px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded">2 unread</span>
+                <span className="text-[10px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded">
+                  {notificationsList.length} active
+                </span>
               </div>
               <div className="space-y-2 text-xs">
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-850 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                  <p className="font-semibold text-slate-900 dark:text-slate-200">Upcoming Consultation</p>
-                  <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">Cardiology follow-up with Dr. Sarah Chen tomorrow at 10:30 AM.</p>
-                </div>
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-850 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                  <p className="font-semibold text-slate-900 dark:text-slate-200">Health Reminder</p>
-                  <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">Annual preventive health checkup window is currently open.</p>
-                </div>
+                {notificationsList.map((n, idx) => (
+                  <Link
+                    key={idx}
+                    to={n.link}
+                    onClick={() => setShowNotifications(false)}
+                    className="block p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60 hover:border-blue-300 transition"
+                  >
+                    <p className="font-semibold text-slate-900 dark:text-slate-200">{n.title}</p>
+                    <p className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">{n.desc}</p>
+                  </Link>
+                ))}
               </div>
             </div>
           )}

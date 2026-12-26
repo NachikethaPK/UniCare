@@ -9,7 +9,7 @@ import { Link } from "react-router-dom";
  * 4. Ascending Companion Pods (Pet Healthcare & Veterinary Records)
  * 5. Baseline 'U' Foundation (UniCare Platform Unity)
  */
-export function UniCareMark({ className = "w-6 h-6", glow = false }) {
+export function UniCareMark({ className = "w-6 h-6" }) {
   return (
     <svg
       viewBox="0 0 48 48"

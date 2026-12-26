@@ -3,10 +3,8 @@ import { useAI } from "../../context/AIContext";
 import AISettingsModal from "./AISettingsModal";
 import { UniCareMark } from "../common/UniCareLogo";
 import {
-  FaRobot,
   FaPaperPlane,
   FaTrash,
-  FaLightbulb,
   FaStethoscope,
   FaPills,
   FaCog,

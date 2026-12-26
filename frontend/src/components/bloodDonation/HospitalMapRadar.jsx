@@ -3,14 +3,9 @@ import {
   FiMapPin,
   FiNavigation,
   FiPhone,
-  FiAlertCircle,
   FiCheckCircle,
   FiCompass,
-  FiLayers,
   FiExternalLink,
-  FiClock,
-  FiHeart,
-  FiShield,
 } from "react-icons/fi";
 import { FaTint } from "react-icons/fa";
 

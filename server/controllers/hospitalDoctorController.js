@@ -1,4 +1,7 @@
 import HospitalDoctor from "../models/HospitalDoctor.js";
+import User from "../models/User.js";
+
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const defaultHospitalDoctors = [
   {
@@ -77,32 +80,36 @@ const defaultHospitalDoctors = [
 
 export const getHospitalDoctors = async (req, res) => {
   try {
+    const user = req.user?.id ? await User.findById(req.user.id) : null;
     const { hospitalId, hospitalName } = req.query;
+    const cleanName = (hospitalName || user?.name || "").trim();
     const query = {};
 
-    if (hospitalId) {
+    if (hospitalId && cleanName) {
       query.$or = [
         { hospitalId },
-        { hospitalName: new RegExp(hospitalName || "", "i") },
+        { hospitalName: new RegExp(escapeRegex(cleanName), "i") },
       ];
-    } else if (hospitalName) {
-      query.hospitalName = new RegExp(hospitalName, "i");
+    } else if (hospitalId) {
+      query.hospitalId = hospitalId;
+    } else if (cleanName) {
+      query.hospitalName = new RegExp(escapeRegex(cleanName), "i");
     }
 
     let doctors = await HospitalDoctor.find(query).sort({ status: 1, name: 1 });
 
-    // Seed defaults if empty
+    // Seed defaults if empty for a known hospital
     if (doctors.length === 0) {
-      const targetName = hospitalName || req.user?.name || "";
+      const targetName = cleanName;
       const matches = defaultHospitalDoctors.filter((d) =>
-        targetName ? d.hospitalName.toLowerCase().includes(targetName.toLowerCase()) : true
+        targetName ? d.hospitalName.toLowerCase().includes(targetName.toLowerCase()) : false
       );
       if (matches.length > 0) {
         const seeded = await HospitalDoctor.insertMany(
           matches.map((m) => ({
             ...m,
             hospitalId: hospitalId || req.user?.id || "hosp-default",
-            hospitalName: req.user?.name || m.hospitalName,
+            hospitalName: user?.name || m.hospitalName,
           }))
         );
         doctors = seeded;
@@ -117,10 +124,11 @@ export const getHospitalDoctors = async (req, res) => {
 
 export const createHospitalDoctor = async (req, res) => {
   try {
+    const user = req.user?.id ? await User.findById(req.user.id) : null;
     const doctorData = {
       ...req.body,
       hospitalId: req.body.hospitalId || req.user?.id || "hosp-default",
-      hospitalName: req.body.hospitalName || req.user?.name || "Hospital",
+      hospitalName: req.body.hospitalName || user?.name || "Hospital",
       status: req.body.status || "Available",
     };
 

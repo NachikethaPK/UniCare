@@ -5,20 +5,15 @@ import { useAuth } from "../../context/AuthContext";
 import HospitalMapRadar from "./HospitalMapRadar";
 import HospitalPortalDesk from "./HospitalPortalDesk";
 import {
-  FiMapPin,
-  FiNavigation,
   FiPhone,
   FiSearch,
   FiUserPlus,
   FiPlusSquare,
   FiCheckCircle,
-  FiAlertCircle,
-  FiActivity,
   FiHeart,
   FiCompass,
-  FiLayers,
 } from "react-icons/fi";
-import { FaTint, FaHospital, FaHeartbeat } from "react-icons/fa";
+import { FaHospital } from "react-icons/fa";
 
 const initialDonor = { name: "", bloodGroup: "O+", age: "", location: "Bangalore", phone: "" };
 
@@ -28,7 +23,6 @@ export default function BloodDonationDashboard() {
     userLocation,
     setUserLocation,
     donors,
-    requests,
     addDonor,
   } = useBloodDonation();
   const { user, isHospital } = useAuth();
@@ -55,7 +49,7 @@ export default function BloodDonationDashboard() {
             isDetected: true,
           });
         },
-        (err) => {
+        () => {
           alert("GPS detection unavailable or denied. Using default city coordinates.");
         },
         { enableHighAccuracy: true }
