@@ -1,4 +1,3 @@
-import { Readable } from "stream";
 import { chatCompletion, extractDateFromImageVision } from "../services/aiService.js";
 
 const NEGATIVE_PATTERNS = [
@@ -283,6 +282,51 @@ export async function extractClinicalDateFromFileOrText({
   };
 }
 
+function parseMultipartBufferFallback(rawBuffer, contentType) {
+  const boundaryMatch = contentType.match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);
+  if (!boundaryMatch) {
+    throw new Error("Missing multipart boundary");
+  }
+  const boundary = boundaryMatch[1] || boundaryMatch[2];
+  const delimiter = Buffer.from(`--${boundary}`);
+  const headerSep = Buffer.from("\r\n\r\n");
+
+  let text = null;
+  let fileBuffer = null;
+  let mimeType = null;
+  let filename = "document.pdf";
+
+  let pos = rawBuffer.indexOf(delimiter);
+  while (pos !== -1) {
+    const start = pos + delimiter.length;
+    if (rawBuffer.subarray(start, start + 2).equals(Buffer.from("--"))) break;
+    const nextPos = rawBuffer.indexOf(delimiter, start);
+    if (nextPos === -1) break;
+
+    const part = rawBuffer.subarray(start + 2, nextPos - 2);
+    const sepIdx = part.indexOf(headerSep);
+    if (sepIdx !== -1) {
+      const headersRaw = part.subarray(0, sepIdx).toString("utf8");
+      const body = part.subarray(sepIdx + headerSep.length);
+      const nameMatch = headersRaw.match(/name="([^"]+)"/i);
+      const fileMatch = headersRaw.match(/filename="([^"]*)"/i);
+      const typeMatch = headersRaw.match(/content-type:\s*([^\r\n;]+)/i);
+      const fieldName = nameMatch?.[1];
+
+      if (fileMatch || fieldName === "file") {
+        fileBuffer = body;
+        filename = fileMatch?.[1] || filename;
+        mimeType = typeMatch?.[1]?.trim() || null;
+      } else if (fieldName === "text") {
+        text = body.toString("utf8");
+      }
+    }
+    pos = nextPos;
+  }
+
+  return { text, fileBuffer, mimeType, filename };
+}
+
 export async function parseMultipartUpload(req) {
   if (!req.is("multipart/form-data")) {
     return {
@@ -293,29 +337,41 @@ export async function parseMultipartUpload(req) {
     };
   }
 
-  const webReq = new Request("http://localhost/upload", {
-    method: req.method,
-    headers: req.headers,
-    body: Readable.toWeb(req),
-    duplex: "half",
-  });
+  const contentType = req.headers["content-type"] || "";
+  const chunks = [];
+  for await (const chunk of req) {
+    chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+  }
+  const rawBuffer = Buffer.concat(chunks);
 
-  const formData = await webReq.formData();
-  const text = formData.get("text");
-  const file = formData.get("file");
-
+  let text = null;
   let fileBuffer = null;
   let mimeType = null;
   let filename = "document.pdf";
 
-  if (file && typeof file.arrayBuffer === "function") {
-    fileBuffer = Buffer.from(await file.arrayBuffer());
-    mimeType = file.type || null;
-    filename = file.name || "document.pdf";
+  try {
+    const formData = await new Response(rawBuffer, {
+      headers: { "content-type": contentType },
+    }).formData();
+    const textField = formData.get("text");
+    const fileField = formData.get("file");
+
+    text = typeof textField === "string" ? textField : null;
+    if (fileField && typeof fileField.arrayBuffer === "function") {
+      fileBuffer = Buffer.from(await fileField.arrayBuffer());
+      mimeType = fileField.type || null;
+      filename = fileField.name || "document.pdf";
+    }
+  } catch {
+    const fallback = parseMultipartBufferFallback(rawBuffer, contentType);
+    text = fallback.text;
+    fileBuffer = fallback.fileBuffer;
+    mimeType = fallback.mimeType;
+    filename = fallback.filename;
   }
 
   return {
-    text: typeof text === "string" ? text : null,
+    text,
     fileBuffer,
     mimeType,
     filename,
